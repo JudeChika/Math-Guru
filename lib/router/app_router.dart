@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../controllers/auth_controller.dart';
 import '../core/provider/auth_state_provider.dart';
 import '../core/provider/onboarding_provider.dart';
+import '../core/theme/app_animations.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/auth/sign_up_screen.dart';
@@ -46,15 +47,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/onboarding',
-        builder: (_, __) => const OnboardingScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const OnboardingScreen(),
+        ),
       ),
       GoRoute(
         path: '/auth',
-        builder: (_, __) => const AuthScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const AuthScreen(),
+        ),
       ),
       GoRoute(
         path: '/sign-up',
-        builder: (_, __) => const SignUpScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const SignUpScreen(),
+        ),
       ),
       GoRoute(
         path: '/signup',
@@ -62,15 +72,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/verify-email',
-        builder: (_, __) => const EmailVerificationScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const EmailVerificationScreen(),
+        ),
       ),
       GoRoute(
         path: '/success',
-        builder: (_, __) => const SuccessScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const SuccessScreen(),
+        ),
       ),
       GoRoute(
         path: '/sign-in',
-        builder: (_, __) => const SignInScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const SignInScreen(),
+        ),
       ),
       GoRoute(
         path: '/signin',
@@ -78,25 +97,37 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/terms',
-        builder: (_, __) => const TermsAndConditionsScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const TermsAndConditionsScreen(),
+        ),
       ),
       GoRoute(
         path: '/paywall',
-        builder: (_, state) {
+        pageBuilder: (_, state) {
           final bool forced =
               state.uri.queryParameters['expired'] == 'true';
-          return SubscriptionPaywallScreen(
-            isForcedByExpiredTrial: forced,
+          return SleekRoutePage(
+            key: state.pageKey,
+            child: SubscriptionPaywallScreen(
+              isForcedByExpiredTrial: forced,
+            ),
           );
         },
       ),
       GoRoute(
         path: '/edit-profile',
-        builder: (_, __) => const EditProfileScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const EditProfileScreen(),
+        ),
       ),
       GoRoute(
         path: '/settings',
-        builder: (_, __) => const SettingsScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const SettingsScreen(),
+        ),
       ),
       GoRoute(
         path: '/',
@@ -104,84 +135,123 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/home',
-        builder: (_, __) => const HomeScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const HomeScreen(),
+        ),
       ),
       GoRoute(
         path: '/jss1',
-        builder: (_, __) => const Jss1TopicsScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const Jss1TopicsScreen(),
+        ),
       ),
       GoRoute(
         path: '/jss2',
-        builder: (_, __) => const Jss2TopicsScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const Jss2TopicsScreen(),
+        ),
       ),
       GoRoute(
         path: '/jss3',
-        builder: (_, __) => const Jss3TopicsScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const Jss3TopicsScreen(),
+        ),
       ),
       GoRoute(
         path: '/sss1',
-        builder: (_, __) => const Sss1TopicsScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const Sss1TopicsScreen(),
+        ),
       ),
       GoRoute(
         path: '/sss2',
-        builder: (_, __) => const Sss2TopicsScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const Sss2TopicsScreen(),
+        ),
       ),
       GoRoute(
         path: '/sss3',
-        builder: (_, __) => const Sss3TopicsScreen(),
+        pageBuilder: (_, state) => SleekRoutePage(
+          key: state.pageKey,
+          child: const Sss3TopicsScreen(),
+        ),
       ),
       GoRoute(
         path: '/jss1-topic/:topic/:subtopic',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final topic = Uri.decodeComponent(state.pathParameters['topic']!);
           final subtopic =
           Uri.decodeComponent(state.pathParameters['subtopic']!);
-          return Jss1TopicDetailScreen(topic: topic, subtopic: subtopic);
+          return SleekRoutePage(
+            key: state.pageKey,
+            child: Jss1TopicDetailScreen(topic: topic, subtopic: subtopic),
+          );
         },
       ),
       GoRoute(
         path: '/jss2-topic/:topic/:subtopic',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final topic = Uri.decodeComponent(state.pathParameters['topic']!);
           final subtopic =
           Uri.decodeComponent(state.pathParameters['subtopic']!);
-          return Jss2TopicDetailScreen(topic: topic, subtopic: subtopic);
+          return SleekRoutePage(
+            key: state.pageKey,
+            child: Jss2TopicDetailScreen(topic: topic, subtopic: subtopic),
+          );
         },
       ),
       GoRoute(
         path: '/jss3-topic/:topic/:subtopic',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final topic = Uri.decodeComponent(state.pathParameters['topic']!);
           final subtopic =
           Uri.decodeComponent(state.pathParameters['subtopic']!);
-          return Jss3TopicDetailScreen(topic: topic, subtopic: subtopic);
+          return SleekRoutePage(
+            key: state.pageKey,
+            child: Jss3TopicDetailScreen(topic: topic, subtopic: subtopic),
+          );
         },
       ),
       GoRoute(
         path: '/sss1-topic/:topic/:subtopic',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final topic = Uri.decodeComponent(state.pathParameters['topic']!);
           final subtopic =
           Uri.decodeComponent(state.pathParameters['subtopic']!);
-          return Sss1TopicDetailScreen(topic: topic, subtopic: subtopic);
+          return SleekRoutePage(
+            key: state.pageKey,
+            child: Sss1TopicDetailScreen(topic: topic, subtopic: subtopic),
+          );
         },
       ),
       GoRoute(
         path: '/sss2-topic/:topic/:subtopic',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final topic = Uri.decodeComponent(state.pathParameters['topic']!);
           final subtopic =
           Uri.decodeComponent(state.pathParameters['subtopic']!);
-          return Sss2TopicDetailScreen(topic: topic, subtopic: subtopic);
+          return SleekRoutePage(
+            key: state.pageKey,
+            child: Sss2TopicDetailScreen(topic: topic, subtopic: subtopic),
+          );
         },
       ),
       GoRoute(
         path: '/sss3-topic/:topic/:subtopic',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final topic = Uri.decodeComponent(state.pathParameters['topic']!);
           final subtopic =
           Uri.decodeComponent(state.pathParameters['subtopic']!);
-          return Sss3TopicDetailScreen(topic: topic, subtopic: subtopic);
+          return SleekRoutePage(
+            key: state.pageKey,
+            child: Sss3TopicDetailScreen(topic: topic, subtopic: subtopic),
+          );
         },
       ),
     ],

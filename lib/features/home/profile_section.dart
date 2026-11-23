@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../controllers/auth_controller.dart';
 import '../../core/provider/settings_provider.dart';
+import '../../core/theme/app_animations.dart';
 import '../../core/theme/app_themes.dart';
 import '../../models/user_account_model.dart';
 import '../auth/terms_and_conditions_screen.dart';
@@ -58,7 +59,7 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
         ),
       );
       Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+        SleekMaterialPageRoute(builder: (_) => const EditProfileScreen()),
       );
       return;
     }
@@ -380,7 +381,7 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
             child: ElevatedButton.icon(
               onPressed: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(
+                  SleekMaterialPageRoute(
                     builder: (_) => const SubscriptionPaywallScreen(),
                   ),
                 );
@@ -390,7 +391,8 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
                 isPaidActive
                     ? 'Extend / Manage Subscription'
                     : 'Subscribe Now (₦1,500/mo • ₦12,000/yr)',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize:13),
+                style:
+                const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.amber.shade400,
@@ -776,332 +778,364 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Modern Profile Header Card
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppThemes.darkCard : Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.12)
-                              : Colors.deepPurple.shade100,
+                    SleekEntranceItem(
+                      index: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppThemes.darkCard : Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : Colors.deepPurple.shade100,
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 34,
-                            backgroundColor: Colors.deepPurple.shade100,
-                            child: Text(
-                              account.name.isNotEmpty
-                                  ? account.name[0].toUpperCase()
-                                  : 'M',
-                              style: const TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.deepPurple,
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 34,
+                              backgroundColor: Colors.deepPurple.shade100,
+                              child: Text(
+                                account.name.isNotEmpty
+                                    ? account.name[0].toUpperCase()
+                                    : 'M',
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.deepPurple,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  account.name,
-                                  style: TextStyle(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.bold,
-                                    color: isDark
-                                        ? Colors.white
-                                        : Colors.deepPurple,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  account.email,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: isDark
-                                        ? Colors.white70
-                                        : Colors.grey.shade700,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: Colors.deepPurple,
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        account.role.displayLabel,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    account.name,
+                                    style: TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark
+                                          ? Colors.white
+                                          : Colors.deepPurple,
                                     ),
-                                    if (account.role == UserRole.student)
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    account.email,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.grey.shade700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 10, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: Colors.amber.shade100,
+                                          color: Colors.deepPurple,
                                           borderRadius:
                                           BorderRadius.circular(20),
                                         ),
                                         child: Text(
-                                          account.classLevel,
-                                          style: TextStyle(
-                                            color: Colors.orange.shade900,
+                                          account.role.displayLabel,
+                                          style: const TextStyle(
+                                            color: Colors.white,
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
                                       ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: Colors.grey.shade200,
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        account.stateOfResidence,
-                                        style: const TextStyle(
-                                          color: Colors.black87,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
+                                      if (account.role == UserRole.student)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: Colors.amber.shade100,
+                                            borderRadius:
+                                            BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            account.classLevel,
+                                            style: TextStyle(
+                                              color: Colors.orange.shade900,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey.shade200,
+                                          borderRadius:
+                                          BorderRadius.circular(20),
+                                        ),
+                                        child: Text(
+                                          account.stateOfResidence,
+                                          style: const TextStyle(
+                                            color: Colors.black87,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          IconButton(
-                            tooltip: 'Edit Profile',
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const EditProfileScreen(),
-                                ),
-                              );
-                            },
-                            icon: Icon(
-                              Icons.edit_outlined,
-                              color: isDark
-                                  ? Colors.amberAccent
-                                  : Colors.deepPurple,
+                            IconButton(
+                              tooltip: 'Edit Profile',
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  SleekMaterialPageRoute(
+                                    builder: (_) => const EditProfileScreen(),
+                                  ),
+                                );
+                              },
+                              icon: Icon(
+                                Icons.edit_outlined,
+                                color: isDark
+                                    ? Colors.amberAccent
+                                    : Colors.deepPurple,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
 
                     // Live Subscription Status Banner
-                    _buildSubscriptionBanner(account),
+                    SleekEntranceItem(
+                      index: 1,
+                      child: _buildSubscriptionBanner(account),
+                    ),
 
                     // Interactive Appearance (System / Light / Dark) Switcher Card
-                    _buildAppearanceSelectorCard(isDark),
+                    SleekEntranceItem(
+                      index: 2,
+                      child: _buildAppearanceSelectorCard(isDark),
+                    ),
 
                     // Properly Listed Personal, Academic & Account Details Card
-                    _buildProfileDetailsListCard(account, isDark),
+                    SleekEntranceItem(
+                      index: 3,
+                      child: _buildProfileDetailsListCard(account, isDark),
+                    ),
 
                     // Teacher / School Affiliate Dashboard Card
-                    _buildAffiliateDashboardCard(account, isDark),
+                    SleekEntranceItem(
+                      index: 4,
+                      child: _buildAffiliateDashboardCard(account, isDark),
+                    ),
 
                     // Profile Actions Menu
-                    Card(
-                      color: isDark ? AppThemes.darkCard : Colors.white,
-                      elevation: 0.6,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.12)
-                              : Colors.grey.shade200,
+                    SleekEntranceItem(
+                      index: 5,
+                      child: Card(
+                        color: isDark ? AppThemes.darkCard : Colors.white,
+                        elevation: 0.6,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : Colors.grey.shade200,
+                          ),
                         ),
-                      ),
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: Icon(
-                              Icons.settings_suggest_rounded,
-                              color: isDark
-                                  ? Colors.amberAccent
-                                  : Colors.deepPurple,
-                            ),
-                            title: Text(
-                              'App Settings & Study Preferences',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize:15,
-                                color: isDark ? Colors.white :Colors.deepPurple,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'Formula size, study reminders, haptics & saved credentials',
-                              style: TextStyle(
-                                fontSize: 12.5,
+                        child: Column(
+                          children: [
+                            ListTile(
+                              leading: Icon(
+                                Icons.settings_suggest_rounded,
                                 color: isDark
-                                    ? Colors.white70
-                                    : Colors.grey.shade700,
+                                    ? Colors.amberAccent
+                                    : Colors.deepPurple,
                               ),
-                            ),
-                            trailing: Icon(
-                              Icons.chevron_right,
-                              color:
-                              isDark ? Colors.white70 : Colors.grey.shade600,
-                            ),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const SettingsScreen(),
+                              title: Text(
+                                'App Settings & Study Preferences',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  color: isDark
+                                      ? Colors.white
+                                      : Colors.deepPurple,
                                 ),
-                              );
-                            },
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: Icon(
-                              Icons.edit_note_rounded,
-                              color: isDark
-                                  ? Colors.amberAccent
-                                  : Colors.deepPurple,
-                            ),
-                            title: Text(
-                              account.role == UserRole.student
-                                  ? 'Edit Student Profile & Class'
-                                  : 'Edit Profile & Payout Bank Account',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize:15,
-                                color: isDark ? Colors.white :Colors.deepPurple,
                               ),
-                            ),
-                            subtitle: Text(
-                              account.schoolName.isNotEmpty
-                                  ? 'School: ${account.schoolName}'
-                                  : 'Update your personal details and school info',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: isDark
-                                    ? Colors.white70
-                                    : Colors.grey.shade700,
-                              ),
-                            ),
-                            trailing: Icon(
-                              Icons.chevron_right,
-                              color:
-                              isDark ? Colors.white70 : Colors.grey.shade600,
-                            ),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const EditProfileScreen(),
+                              subtitle: Text(
+                                'Formula size, study reminders, haptics & saved credentials',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : Colors.grey.shade700,
                                 ),
-                              );
-                            },
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: Icon(
-                              Icons.policy_outlined,
-                              color: isDark
-                                  ? Colors.amberAccent
-                                  : Colors.deepPurple,
-                            ),
-                            title: Text(
-                              'Terms & Conditions • Affiliate Policy',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize:15,
-                                color: isDark ? Colors.white :Colors.deepPurple,
                               ),
-                            ),
-                            subtitle: Text(
-                              'Read subscription rules, privacy & payout thresholds',
-                              style: TextStyle(
-                                fontSize: 12.5,
+                              trailing: Icon(
+                                Icons.chevron_right,
                                 color: isDark
                                     ? Colors.white70
-                                    : Colors.grey.shade700,
+                                    : Colors.grey.shade600,
                               ),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  SleekMaterialPageRoute(
+                                    builder: (_) => const SettingsScreen(),
+                                  ),
+                                );
+                              },
                             ),
-                            trailing: Icon(
-                              Icons.chevron_right,
-                              color:
-                              isDark ? Colors.white70 : Colors.grey.shade600,
-                            ),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                  const TermsAndConditionsScreen(),
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: Icon(
+                                Icons.edit_note_rounded,
+                                color: isDark
+                                    ? Colors.amberAccent
+                                    : Colors.deepPurple,
+                              ),
+                              title: Text(
+                                account.role == UserRole.student
+                                    ? 'Edit Student Profile & Class'
+                                    : 'Edit Profile & Payout Bank Account',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  color: isDark
+                                      ? Colors.white
+                                      : Colors.deepPurple,
                                 ),
-                              );
-                            },
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.logout_rounded,
-                                color: Colors.deepOrange),
-                            title: const Text(
-                              'Log Out',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.deepOrange,
                               ),
-                            ),
-                            subtitle: Text(
-                              'Your email & password stay remembered on this device for easy re-login',
-                              style: TextStyle(
-                                fontSize: 12,
+                              subtitle: Text(
+                                account.schoolName.isNotEmpty
+                                    ? 'School: ${account.schoolName}'
+                                    : 'Update your personal details and school info',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : Colors.grey.shade700,
+                                ),
+                              ),
+                              trailing: Icon(
+                                Icons.chevron_right,
                                 color: isDark
                                     ? Colors.white70
-                                    : Colors.grey.shade700,
+                                    : Colors.grey.shade600,
                               ),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  SleekMaterialPageRoute(
+                                    builder: (_) => const EditProfileScreen(),
+                                  ),
+                                );
+                              },
                             ),
-                            onTap: () async {
-                              await ref
-                                  .read(authControllerProvider.notifier)
-                                  .signOut();
-                              if (context.mounted) {
-                                context.go('/sign-in');
-                              }
-                            },
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.delete_forever_outlined,
-                                color: Colors.red),
-                            title: const Text(
-                              'Delete Account',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.red,
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: Icon(
+                                Icons.policy_outlined,
+                                color: isDark
+                                    ? Colors.amberAccent
+                                    : Colors.deepPurple,
                               ),
-                            ),
-                            subtitle: Text(
-                              'Permanently delete account (does not reset free trial)',
-                              style: TextStyle(
-                                fontSize: 12,
+                              title: Text(
+                                'Terms & Conditions • Affiliate Policy',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  color: isDark
+                                      ? Colors.white
+                                      : Colors.deepPurple,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'Read subscription rules, privacy & payout thresholds',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : Colors.grey.shade700,
+                                ),
+                              ),
+                              trailing: Icon(
+                                Icons.chevron_right,
                                 color: isDark
                                     ? Colors.white70
-                                    : Colors.grey.shade700,
+                                    : Colors.grey.shade600,
                               ),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  SleekMaterialPageRoute(
+                                    builder: (_) =>
+                                    const TermsAndConditionsScreen(),
+                                  ),
+                                );
+                              },
                             ),
-                            onTap: () => _confirmDeleteAccount(account),
-                          ),
-                        ],
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: const Icon(Icons.logout_rounded,
+                                  color: Colors.deepOrange),
+                              title: const Text(
+                                'Log Out',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.deepOrange,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'Your email & password stay remembered on this device for easy re-login',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : Colors.grey.shade700,
+                                ),
+                              ),
+                              onTap: () async {
+                                await ref
+                                    .read(authControllerProvider.notifier)
+                                    .signOut();
+                                if (context.mounted) {
+                                  context.go('/sign-in');
+                                }
+                              },
+                            ),
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: const Icon(Icons.delete_forever_outlined,
+                                  color: Colors.red),
+                              title: const Text(
+                                'Delete Account',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.red,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'Permanently delete account (does not reset free trial)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : Colors.grey.shade700,
+                                ),
+                              ),
+                              onTap: () => _confirmDeleteAccount(account),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 90),
@@ -1189,7 +1223,7 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
               TextButton.icon(
                 onPressed: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(
+                    SleekMaterialPageRoute(
                       builder: (_) => const EditProfileScreen(),
                     ),
                   );

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_animations.dart';
 import '../../core/theme/app_themes.dart';
 import '../settings/settings_screen.dart';
 import 'junior_section.dart';
@@ -42,7 +42,10 @@ class HomeScreen extends ConsumerWidget {
           extendBody: true,
           body: SafeArea(
             top: !isUnifiedScrollPage,
-            child: _pages[currentIndex],
+            child: SleekAnimatedTabSwitcher(
+              currentIndex: currentIndex,
+              child: _pages[currentIndex],
+            ),
           ),
           bottomNavigationBar: _ThemedNavBar(
             currentIndex: currentIndex,
@@ -128,176 +131,202 @@ class _HomeSection extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _HomeAppBar(
-                  onSettingsTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const SettingsScreen(),
-                      ),
-                    );
-                  },
+                SleekEntranceItem(
+                  index: 0,
+                  child: _HomeAppBar(
+                    onSettingsTap: () {
+                      Navigator.of(context).push(
+                        SleekMaterialPageRoute(
+                          builder: (_) => const SettingsScreen(),
+                        ),
+                      );
+                    },
+                  ),
                 ),
                 const SizedBox(height: 18),
                 if (uid != null)
-                  StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                    stream: FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(uid)
-                        .snapshots(),
-                    builder: (context, snapshot) {
-                      final data = snapshot.data?.data() ?? {};
-                      final String? profileImageUrl = data['profileImageUrl'];
-                      final String fullName =
-                      (data['name'] ?? user?.displayName ?? "User")
-                          .toString();
-                      final String roleLabel =
-                      (data['role'] ?? 'student').toString().toUpperCase();
+                  SleekEntranceItem(
+                    index: 1,
+                    child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(uid)
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        final data = snapshot.data?.data() ?? {};
+                        final String? profileImageUrl = data['profileImageUrl'];
+                        final String fullName =
+                        (data['name'] ?? user?.displayName ?? "User")
+                            .toString();
+                        final String roleLabel =
+                        (data['role'] ?? 'student').toString().toUpperCase();
 
-                      return LayoutBuilder(
-                        builder: (context, constraints) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 54,
-                                height: 54,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white,
-                                ),
-                                child: ClipOval(
-                                  child: profileImageUrl != null &&
-                                      profileImageUrl.isNotEmpty
-                                      ? Image.network(profileImageUrl,
-                                      fit: BoxFit.cover)
-                                      : Image.asset(
-                                    'assets/images/profile_icon.png',
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Flexible(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      "Welcome ($roleLabel)",
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: Colors.white70,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    Text(
-                                      fullName,
-                                      style: textTheme.displayLarge?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                        fontSize: 24,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                    },
-                  )
-                else
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 54,
-                            height: 54,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white,
-                            ),
-                            child: ClipOval(
-                              child: Image.asset(
-                                'assets/images/JAY_2589_transcpr_1.jpg',
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                        return LayoutBuilder(
+                          builder: (context, constraints) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Text(
-                                  "Welcome",
-                                  style: textTheme.bodySmall?.copyWith(
-                                      color: Colors.white70, fontSize: 13),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  "User",
-                                  style: textTheme.displayLarge?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                                Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
                                     color: Colors.white,
-                                    fontSize: 24,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
+                                  child: ClipOval(
+                                    child: profileImageUrl != null &&
+                                        profileImageUrl.isNotEmpty
+                                        ? Image.network(profileImageUrl,
+                                        fit: BoxFit.cover)
+                                        : Image.asset(
+                                      'assets/images/profile_icon.png',
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Flexible(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        "Welcome ($roleLabel)",
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: Colors.white70,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        fullName,
+                                        style: textTheme.displayLarge?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                          fontSize: 24,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  )
+                else
+                  SleekEntranceItem(
+                    index: 1,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 54,
+                              height: 54,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                              ),
+                              child: ClipOval(
+                                child: Image.asset(
+                                  'assets/images/JAY_2589_transcpr_1.jpg',
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      );
-                    },
+                            const SizedBox(width: 16),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "Welcome",
+                                    style: textTheme.bodySmall?.copyWith(
+                                        color: Colors.white70, fontSize: 13),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    "User",
+                                    style: textTheme.displayLarge?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                      fontSize: 24,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
 
                 const SizedBox(height: 18),
 
                 // LIVE 7-DAY FREE TRIAL COUNTDOWN & SUBSCRIPTION STATUS BANNER
-                const TrialCountdownBanner(),
+                const SleekEntranceItem(
+                  index: 2,
+                  child: TrialCountdownBanner(),
+                ),
 
                 const SizedBox(height: 28),
-                Text(
-                  "Categories",
-                  style: textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 20,
+                SleekEntranceItem(
+                  index: 3,
+                  child: Text(
+                    "Categories",
+                    style: textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 20,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                _CategoryCard(
-                  icon: Icons.school_rounded,
-                  iconColor: isDark ? Colors.amberAccent : Colors.purple,
-                  isDark: isDark,
-                  title: "Junior Secondary",
-                  subtitle: "Mathematics topics (JSS 1 – JSS 3)",
-                  onTap: () => ref.read(homeTabIndexProvider.notifier).state = 1,
+                SleekEntranceItem(
+                  index: 4,
+                  child: _CategoryCard(
+                    icon: Icons.school_rounded,
+                    iconColor: isDark ? Colors.amberAccent : Colors.purple,
+                    isDark: isDark,
+                    title: "Junior Secondary",
+                    subtitle: "Mathematics topics (JSS 1 – JSS 3)",
+                    onTap: () =>
+                    ref.read(homeTabIndexProvider.notifier).state = 1,
+                  ),
                 ),
                 const SizedBox(height: 18),
-                _CategoryCard(
-                  icon: Icons.school_rounded,
-                  iconColor: isDark ? Colors.amberAccent : Colors.purple,
-                  isDark: isDark,
-                  title: "Senior Secondary",
-                  subtitle: "Mathematics topics (SSS 1 – SSS 3)",
-                  onTap: () => ref.read(homeTabIndexProvider.notifier).state = 2,
+                SleekEntranceItem(
+                  index: 5,
+                  child: _CategoryCard(
+                    icon: Icons.school_rounded,
+                    iconColor: isDark ? Colors.amberAccent : Colors.purple,
+                    isDark: isDark,
+                    title: "Senior Secondary",
+                    subtitle: "Mathematics topics (SSS 1 – SSS 3)",
+                    onTap: () =>
+                    ref.read(homeTabIndexProvider.notifier).state = 2,
+                  ),
                 ),
                 const SizedBox(height: 48),
-                Center(
-                  child: Image.asset(
-                    isDark
-                        ? "assets/images/Math Guru Logo_white.png"
-                        : "assets/images/math_guru_logo.png",
-                    width: 180,
-                    errorBuilder: (_, __, ___) => Image.asset(
-                      "assets/images/math_guru_logo.png",
+                SleekEntranceItem(
+                  index: 6,
+                  child: Center(
+                    child: Image.asset(
+                      isDark
+                          ? "assets/images/Math Guru Logo_white.png"
+                          : "assets/images/math_guru_logo.png",
                       width: 180,
+                      errorBuilder: (_, __, ___) => Image.asset(
+                        "assets/images/math_guru_logo.png",
+                        width: 180,
+                      ),
                     ),
                   ),
                 ),
@@ -361,66 +390,69 @@ class _CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(22),
-      elevation: 0,
-      child: InkWell(
+    return SleekSpringTap(
+      onTap: onTap,
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: isDark ? AppThemes.darkCard : Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: isDark
-                ? Border.all(color: Colors.white.withValues(alpha: 0.12))
-                : null,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.18),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
-              )
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
+        elevation: 0,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: isDark ? AppThemes.darkCard : Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: isDark
+                  ? Border.all(color: Colors.white.withValues(alpha: 0.12))
+                  : null,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                )
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Icon(icon, color: iconColor, size: 36),
                 ),
-                padding: const EdgeInsets.all(16),
-                child: Icon(icon, color: iconColor, size: 36),
-              ),
-              const SizedBox(width: 18),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.deepPurple,
-                        fontSize: 22,
+                const SizedBox(width: 18),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : Colors.deepPurple,
+                          fontSize: 22,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: isDark ? Colors.white70 : Colors.purple,
-                        fontSize: 15,
+                      Text(
+                        subtitle,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: isDark ? Colors.white70 : Colors.purple,
+                          fontSize: 15,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              )
-            ],
+                    ],
+                  ),
+                )
+              ],
+            ),
           ),
         ),
       ),

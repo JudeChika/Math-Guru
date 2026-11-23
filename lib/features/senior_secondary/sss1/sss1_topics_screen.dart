@@ -6,7 +6,7 @@ const Map<String, List<String>> sss1Topics = {
   'Number Base System': [
     'Conversion of numbers in base 10 to other bases',
     'Conversion of numbers in other bases to base 10',
-    'Conversion of decimal fractions from other bases to base 10 (Bicimal numbers)',
+    'Conversion of decimal fractions from other bases to base 10',
     'Basic operations involving number base system',
     'Equations involving number base system',
     'Application of number base system to computers',
