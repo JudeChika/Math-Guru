@@ -27,15 +27,13 @@ const Map<String, List<String>> sss1Topics = {
     'Problems involving indicial equations',
   ],
   'Logarithms': [
-    'Relationship between indices and logarithms ',
-    'Meaning of logarithms',
+    'Relationship between indices and logarithms',
     'Use of graphs in logarithms',
     'Use of logarithm tables',
     'Antilogarithm tables',
     'Application of logarithms to capital markets',
   ],
   'Sets (1)': [
-    'Introduction',
     'Set notation',
     'Elements',
     'Types of sets',
