@@ -43,28 +43,25 @@ const Map<String, List<String>> sss1Topics = {
     'Application of Venn diagrams to solving problems on sets',
   ],
   'Change of Subject of Formulae and Variation': [
-    'Change of subject of formulae',
+    'Change of subject of formula',
     'Direct variation',
     'Inverse variation',
     'Joint variation',
     'Partial variation',
   ],
   'Quadratic Equations': [
-    'Introduction',
-    'Factorisation of quadratic expressions',
+    'Factorisation',
     'Difference of two squares',
     'Construction of quadratic equations with given roots',
     'Graphs of quadratic equations',
     'Word problems leading to quadratic equations',
   ],
   'Logical Reasoning (1)': [
-    'Introduction',
     'Simple statements',
     'True and false statements',
     'Negation of logical statements',
     'Truth tables',
     'Application to real-life situations',
-    'Importance of logic to life',
   ],
   'Logical Reasoning (2)': [
     'Compound statements',
@@ -76,7 +73,7 @@ const Map<String, List<String>> sss1Topics = {
     'Contradiction',
   ],
   'Basic Geometrical Constructions': [
-    'Revision of basic geometrical constructions',
+    'Basic geometrical constructions',
     'Construction of triangles',
   ],
   'Constructions: Quadrilaterals and Loci': [

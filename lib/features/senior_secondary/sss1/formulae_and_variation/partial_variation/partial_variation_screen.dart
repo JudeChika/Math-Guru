@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../../core/widgets/math_input_kit.dart';
 import 'partial_variation_logic.dart';
 import 'partial_variation_models.dart';
 
@@ -16,7 +17,7 @@ class PartialVariationScreen extends StatefulWidget {
 }
 
 class _PartialVariationScreenState extends State<PartialVariationScreen> {
-  int _inputMode = 1; // 0: AI Vision, 1: Manual Builder
+  int _inputMode = 1; // 0: AI Vision, 1: Visual Builder
   int _modelType = 0;
   // 0: y = a + bx
   // 1: y = a + bx²
@@ -94,7 +95,9 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
     if (inputText.isEmpty && _selectedImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter a partial variation question or upload an image.'),
+          content: Text(
+            'Please enter a partial variation question or upload an image.',
+          ),
         ),
       );
       return;
@@ -157,7 +160,8 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-                'AI extraction failed. Please select a WAEC preset or use the Manual Builder.'),
+              'AI extraction failed. Please select a WAEC preset or use the Visual Builder.',
+            ),
           ),
         );
       }
@@ -189,6 +193,27 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
     });
   }
 
+  String _activeYLabel() =>
+      _varYCtrl.text.trim().isEmpty ? 'y' : _varYCtrl.text.trim()[0];
+
+  String _activeXLabel() =>
+      _varXCtrl.text.trim().isEmpty ? 'x' : _varXCtrl.text.trim()[0];
+
+  /// Generates the live textbook LaTeX preview for the active partial variation model!
+  String _buildLivePreviewLaTeX() {
+    final String vY = _varYCtrl.text.trim().isEmpty
+        ? '\\square'
+        : MathInputSanitizer.termToLaTeX(_varYCtrl.text.trim()[0]);
+    final String vX = _varXCtrl.text.trim().isEmpty
+        ? '\\square'
+        : MathInputSanitizer.termToLaTeX(_varXCtrl.text.trim()[0]);
+
+    if (_modelType == 0) return '$vY = a + b$vX';
+    if (_modelType == 1) return '$vY = a + b$vX^2';
+    if (_modelType == 2) return '$vY = a + \\frac{b}{$vX}';
+    return '$vY = a$vX + b$vX^2';
+  }
+
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
@@ -200,89 +225,102 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
     );
   }
 
+  /// Renders rich pedagogical text supporting inline LaTeX (`$...$`),
+  /// bold callouts (`**...**`), and italic emphasis (`*...*`), including
+  /// inline LaTeX nested inside bold or italic spans.
   Widget _buildRichMathText(
       String text, {
         required TextStyle style,
         TextStyle? mathStyle,
       }) {
-    final RegExp inlineMathReg = RegExp(r'\$([^$]+)\$');
-    final Iterable<RegExpMatch> matches = inlineMathReg.allMatches(text);
-    if (matches.isEmpty) return Text(text, style: style);
+    final List<InlineSpan> spans = _parseInlineSpans(
+      text,
+      style: style,
+      mathStyle: mathStyle,
+    );
+    if (spans.length == 1 && spans.first is TextSpan) {
+      return Text(text, style: style);
+    }
+    return Text.rich(TextSpan(children: spans));
+  }
+
+  List<InlineSpan> _parseInlineSpans(
+      String text, {
+        required TextStyle style,
+        TextStyle? mathStyle,
+      }) {
+    final RegExp tokenReg = RegExp(
+      r'(\$[^$]+\$|\*\*[\s\S]+?\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*)',
+    );
+    final Iterable<RegExpMatch> matches = tokenReg.allMatches(text);
+    if (matches.isEmpty) {
+      return [TextSpan(text: text, style: style)];
+    }
 
     final List<InlineSpan> spans = [];
     int lastEnd = 0;
     for (final RegExpMatch m in matches) {
       if (m.start > lastEnd) {
         spans.add(
-            TextSpan(text: text.substring(lastEnd, m.start), style: style));
+          TextSpan(text: text.substring(lastEnd, m.start), style: style),
+        );
       }
-      final String latexExpr = (m.group(1) ?? '').trim();
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.0),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Math.tex(
-                latexExpr,
-                textStyle: mathStyle ??
-                    style.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.deepPurple,
-                    ),
-                onErrorFallback: (FlutterMathException e) => Text(
+      final String token = m.group(0)!;
+      if (token.startsWith(r'$') && token.endsWith(r'$')) {
+        final String latexExpr = token.substring(1, token.length - 1).trim();
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Math.tex(
                   latexExpr,
-                  style: mathStyle ??
+                  textStyle: mathStyle ??
                       style.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Colors.deepPurple,
                       ),
+                  onErrorFallback: (FlutterMathException e) => Text(
+                    latexExpr,
+                    style: mathStyle ??
+                        style.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.deepPurple,
+                        ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
+      } else if (token.startsWith('**') && token.endsWith('**')) {
+        final String inner = token.substring(2, token.length - 2);
+        spans.addAll(
+          _parseInlineSpans(
+            inner,
+            style: style.copyWith(fontWeight: FontWeight.bold),
+            mathStyle: mathStyle,
+          ),
+        );
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        final String inner = token.substring(1, token.length - 1);
+        spans.addAll(
+          _parseInlineSpans(
+            inner,
+            style: style.copyWith(fontStyle: FontStyle.italic),
+            mathStyle: mathStyle,
+          ),
+        );
+      }
       lastEnd = m.end;
     }
     if (lastEnd < text.length) {
       spans.add(TextSpan(text: text.substring(lastEnd), style: style));
     }
-    return Text.rich(TextSpan(children: spans));
-  }
-
-  Widget _buildTextField(
-      TextEditingController controller,
-      String label, {
-        String? hint,
-      }) {
-    return TextField(
-      controller: controller,
-      style: const TextStyle(
-        fontWeight: FontWeight.w600,
-        color: Colors.deepPurple,
-      ),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: Colors.deepPurple.shade700, fontSize: 12),
-        hintText: hint,
-        isDense: true,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding:
-        const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: Colors.deepPurple.shade200),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
-        ),
-      ),
-    );
+    return spans;
   }
 
   Widget _buildPresetsBar() {
@@ -290,7 +328,9 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("Optional Quick-Load Practice & WAEC Examples:"),
+        _buildSectionTitle(
+          "Quick-Load WAEC & SS1 Partial Variation Examples (1-Tap):",
+        ),
         const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -299,8 +339,11 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8.0),
                 child: ActionChip(
-                  avatar: const Icon(Icons.stacked_line_chart_rounded,
-                      size: 16, color: Colors.deepPurple),
+                  avatar: const Icon(
+                    Icons.stacked_line_chart_rounded,
+                    size: 16,
+                    color: Colors.deepPurple,
+                  ),
                   label: Text(
                     p.chipLabel,
                     style: const TextStyle(
@@ -321,50 +364,156 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
     );
   }
 
+  /// Kid-friendly visual model shape cards rendered in real `Math.tex`!
   Widget _buildModelSelector() {
-    const List<Map<String, dynamic>> models = [
-      {'idx': 0, 'label': 'y = a + bx (Linear)'},
-      {'idx': 1, 'label': 'y = a + bx² (Square)'},
-      {'idx': 2, 'label': 'y = a + b/x (Inverse)'},
-      {'idx': 3, 'label': 'y = ax + bx² (Two-Term)'},
+    const List<({int idx, String title, String shapeLaTeX})> models = [
+      (idx: 0, title: 'Linear\n(Fixed + Direct)', shapeLaTeX: 'y = a + bx'),
+      (idx: 1, title: 'Square\n(Fixed + Square)', shapeLaTeX: 'y = a + bx^2'),
+      (idx: 2, title: 'Inverse\n(Fixed + Inverse)', shapeLaTeX: 'y = a + \\frac{b}{x}'),
+      (idx: 3, title: 'Two-Term\n(Direct + Square)', shapeLaTeX: 'y = ax + bx^2'),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("1. Select Partial Variation Model:"),
+        _buildSectionTitle("1. Pick the Partial Variation Shape Card:"),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: models.map((m) {
-            final int idx = m['idx'] as int;
-            final bool sel = _modelType == idx;
-            return ChoiceChip(
-              label: Text(
-                m['label'] as String,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                  color: sel ? Colors.white : Colors.deepPurple,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: models.map((m) {
+              final bool sel = _modelType == m.idx;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _modelType = m.idx),
+                  child: Container(
+                    width: 126,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: sel ? Colors.deepPurple : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: sel
+                            ? Colors.deepPurple
+                            : Colors.deepPurple.shade200,
+                        width: sel ? 2.2 : 1.4,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          m.title,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: sel
+                                ? Colors.white
+                                : Colors.deepPurple.shade800,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Math.tex(
+                            m.shapeLaTeX,
+                            textStyle: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color:
+                              sel ? Colors.amberAccent : Colors.deepPurple,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              selected: sel,
-              selectedColor: Colors.deepPurple,
-              backgroundColor: Colors.deepPurple.shade50,
-              side: BorderSide(
-                color: sel ? Colors.deepPurple : Colors.deepPurple.shade200,
-              ),
-              showCheckmark: false,
-              onSelected: (_) => setState(() => _modelType = idx),
-            );
-          }).toList(),
+              );
+            }).toList(),
+          ),
         ),
       ],
     );
   }
 
+  /// Renders a clean, kid-friendly "Clue Card" for each of the two required data pairs.
+  Widget _buildCluePairCard({
+    required String badge,
+    required Color accentColor,
+    required TextEditingController xCtrl,
+    required TextEditingController yCtrl,
+    required String xLbl,
+    required String yLbl,
+    required String xHint,
+    required String yHint,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accentColor.withOpacity(0.45), width: 1.4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            badge,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: accentColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Text(
+                'When ',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              Expanded(
+                child: MathSlotBox(
+                  controller: xCtrl,
+                  label: '$xLbl =',
+                  hint: xHint,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 18,
+                  color: Colors.deepPurple,
+                ),
+              ),
+              Expanded(
+                child: MathSlotBox(
+                  controller: yCtrl,
+                  label: '$yLbl =',
+                  hint: yHint,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildModeSpecificForm() {
+    final String yLbl = _activeYLabel();
+    final String xLbl = _activeXLabel();
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -375,47 +524,93 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionTitle("2. Variable Names & Two Known Data Pairs:"),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: _buildTextField(_varYCtrl, "Left Var (e.g. c, r, y)", hint: "y")),
-              const SizedBox(width: 8),
-              Expanded(child: _buildTextField(_varXCtrl, "Right Var (e.g. d, v, x)", hint: "x")),
-            ],
+          LiveMathPreviewBanner(
+            label: 'Live Partial Variation Model Preview:',
+            latex: _buildLivePreviewLaTeX(),
+            helperNote:
+            'Partial variation has TWO constants (a and b), so enter TWO clues below!',
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: _buildTextField(_x1Ctrl, "Pair 1: x₁", hint: "e.g. 2 or 300")),
-              const SizedBox(width: 8),
-              Expanded(child: _buildTextField(_y1Ctrl, "Pair 1: y₁", hint: "e.g. 16 or 1250")),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: _buildTextField(_x2Ctrl, "Pair 2: x₂", hint: "e.g. 7 or 1200")),
-              const SizedBox(width: 8),
-              Expanded(child: _buildTextField(_y2Ctrl, "Pair 2: y₂", hint: "e.g. 31 or 3500")),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _buildSectionTitle("3. Optional Follow-Up Queries & Break-Even Fee:"),
+          const SizedBox(height: 14),
+          _buildSectionTitle("2. Set Your Variable Letters:"),
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: _buildTextField(_qXCtrl, "Find y when x = (Opt.)", hint: "e.g. 1600")),
-              const SizedBox(width: 8),
-              Expanded(child: _buildTextField(_qYCtrl, "Find x when y = (Opt.)", hint: "e.g. 302.5")),
+              Expanded(
+                child: MathSlotBox(
+                  controller: _varYCtrl,
+                  label: 'Left Letter (e.g. C, r, y)',
+                  hint: 'y',
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: MathSlotBox(
+                  controller: _varXCtrl,
+                  label: 'Right Letter (e.g. d, v, x)',
+                  hint: 'x',
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildSectionTitle("3. Enter Your Two Given Clues (For Equations 1 & 2):"),
+          const SizedBox(height: 8),
+          _buildCluePairCard(
+            badge: 'Clue 1 (Builds Equation 1):',
+            accentColor: Colors.deepPurple,
+            xCtrl: _x1Ctrl,
+            yCtrl: _y1Ctrl,
+            xLbl: xLbl,
+            yLbl: yLbl,
+            xHint: 'e.g. 2 or 300',
+            yHint: 'e.g. 16 or 1250',
+          ),
+          const SizedBox(height: 8),
+          _buildCluePairCard(
+            badge: 'Clue 2 (Builds Equation 2):',
+            accentColor: Colors.teal.shade700,
+            xCtrl: _x2Ctrl,
+            yCtrl: _y2Ctrl,
+            xLbl: xLbl,
+            yLbl: yLbl,
+            xHint: 'e.g. 7 or 3 1/2',
+            yHint: 'e.g. 31 or 4000',
+          ),
+          const SizedBox(height: 16),
+          _buildSectionTitle(
+            "4. Optional Follow-Up Questions (Leave Blank If Not Asked):",
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: MathSlotBox(
+                  controller: _qXCtrl,
+                  label: 'Find $yLbl when $xLbl =',
+                  hint: 'e.g. 1600',
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: MathSlotBox(
+                  controller: _qYCtrl,
+                  label: 'Find $xLbl when $yLbl =',
+                  hint: 'e.g. 302.5',
+                  onChanged: () => setState(() {}),
+                ),
+              ),
             ],
           ),
           if (_modelType == 0) ...[
             const SizedBox(height: 10),
-            _buildTextField(
-              _feeCtrl,
-              "Unit Fee for Break-Even Without Loss (Optional, e.g. 360)",
-              hint: "Solves Fee·x ≥ a + bx for least whole x",
+            MathSlotBox(
+              controller: _feeCtrl,
+              label: 'Optional Break-Even Fee per $xLbl (No-Loss Check)',
+              hint: 'e.g. 360 (solves Fee·$xLbl ≥ a + b$xLbl)',
+              onChanged: () => setState(() {}),
             ),
           ],
         ],
@@ -437,7 +632,7 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
               0: Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  "📷 AI Vision",
+                  "📷 AI Photo / Text",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13.5,
@@ -448,7 +643,7 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
               1: Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  "🛠️ Manual Builder",
+                  "🧩 Visual Builder",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13.5,
@@ -521,13 +716,19 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
               children: [
                 const Icon(Icons.check_circle, color: Colors.green),
                 const SizedBox(width: 8),
-                const Text("Image Attached",
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, color: Colors.green)),
+                const Text(
+                  "Image Attached",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green,
+                  ),
+                ),
                 TextButton(
                   onPressed: () => setState(() => _selectedImage = null),
-                  child:
-                  const Text("Remove", style: TextStyle(color: Colors.red)),
+                  child: const Text(
+                    "Remove",
+                    style: TextStyle(color: Colors.red),
+                  ),
                 ),
               ],
             ),
@@ -541,14 +742,16 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
               labelStyle: const TextStyle(color: Colors.deepPurple),
               hintText:
               "e.g. Resistance r is partly constant and partly proportional to v². When v=30, r=190; when v=50, r=350. Find v when r=302.5.",
-              border:
-              OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 16),
           if (_isLoadingAI)
             const Center(
-                child: CircularProgressIndicator(color: Colors.deepPurple))
+              child: CircularProgressIndicator(color: Colors.deepPurple),
+            )
           else
             ElevatedButton.icon(
               onPressed: _solveWithAI,
@@ -556,15 +759,17 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
               label: const Text(
                 "Extract & Solve Partial Variation",
                 style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white),
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 56),
                 backgroundColor: Colors.deepPurple,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
         ] else ...[
@@ -576,19 +781,24 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
           const SizedBox(height: 22),
           ElevatedButton.icon(
             onPressed: _solveManual,
-            icon: const Icon(Icons.stacked_line_chart_rounded, color: Colors.white),
+            icon: const Icon(
+              Icons.stacked_line_chart_rounded,
+              color: Colors.white,
+            ),
             label: const Text(
               "Solve Simultaneous Partial Variation Step-by-Step",
               style: TextStyle(
-                  fontSize: 16.0,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white),
+                fontSize: 16.0,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(double.infinity, 56),
               backgroundColor: Colors.deepPurple,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ],
@@ -757,7 +967,10 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
           child: Text(
             _result!.errorMessage ?? "Invalid input.",
             style: const TextStyle(
-                color: Colors.red, fontWeight: FontWeight.bold, fontSize: 16),
+              color: Colors.red,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -807,7 +1020,10 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
             borderRadius: BorderRadius.circular(12),
             boxShadow: const [
               BoxShadow(
-                  color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))
+                color: Colors.black12,
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
             ],
           ),
           child: ClipRRect(
@@ -886,11 +1102,14 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
           color: Colors.deepPurple.shade50,
           elevation: 0.5,
           margin: EdgeInsets.zero,
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Padding(
-            padding:
-            const EdgeInsets.symmetric(vertical: 20.0, horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(
+              vertical: 20.0,
+              horizontal: 16.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -941,11 +1160,14 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
           return Card(
             margin: const EdgeInsets.symmetric(vertical: 6),
             elevation: 1,
-            shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: ListTile(
-              contentPadding:
-              const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 16,
+              ),
               leading: CircleAvatar(
                 backgroundColor: Colors.deepPurple.shade100,
                 foregroundColor: Colors.deepPurple,
@@ -994,8 +1216,9 @@ class _PartialVariationScreenState extends State<PartialVariationScreen> {
                         children: [
                           for (final String mLine in mathLines)
                             Padding(
-                              padding:
-                              const EdgeInsets.symmetric(vertical: 5.0),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 5.0,
+                              ),
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Math.tex(
@@ -1138,13 +1361,22 @@ class _PartialVariationGraphPainter extends CustomPainter {
       canvas.drawLine(toCanvas(gx, minY), toCanvas(gx, maxY), gridPaint);
       canvas.drawLine(toCanvas(0, gy), toCanvas(maxX, gy), gridPaint);
       if (i > 0) {
-        _drawText(canvas, gx.toStringAsFixed(1),
-            Offset(toCanvas(gx, minY).dx, padT + plotH + 6),
-            fontSize: 9.0, centerX: true);
+        _drawText(
+          canvas,
+          gx.toStringAsFixed(1),
+          Offset(toCanvas(gx, minY).dx, padT + plotH + 6),
+          fontSize: 9.0,
+          centerX: true,
+        );
       }
-      _drawText(canvas, gy.toStringAsFixed(0),
-          Offset(padL - 6, toCanvas(0, gy).dy),
-          fontSize: 9.0, alignRight: true, centerY: true);
+      _drawText(
+        canvas,
+        gy.toStringAsFixed(0),
+        Offset(padL - 6, toCanvas(0, gy).dy),
+        fontSize: 9.0,
+        alignRight: true,
+        centerY: true,
+      );
     }
 
     // Axes
@@ -1152,14 +1384,32 @@ class _PartialVariationGraphPainter extends CustomPainter {
       ..color = Colors.deepPurple.shade800
       ..strokeWidth = 2.0;
     final double zeroY = toCanvas(0, 0).dy;
-    canvas.drawLine(Offset(padL, zeroY), Offset(padL + plotW + 8, zeroY), axisPaint);
-    canvas.drawLine(Offset(padL, padT + plotH), Offset(padL, padT - 6), axisPaint);
+    canvas.drawLine(
+      Offset(padL, zeroY),
+      Offset(padL + plotW + 8, zeroY),
+      axisPaint,
+    );
+    canvas.drawLine(
+      Offset(padL, padT + plotH),
+      Offset(padL, padT - 6),
+      axisPaint,
+    );
 
-    _drawText(canvas, '${data.varY}-axis', Offset(padL + 6, 2),
-        fontSize: 11, color: Colors.deepPurple.shade900);
-    _drawText(canvas, '${data.varX}-axis',
-        Offset(padL + plotW, padT + plotH + 18),
-        fontSize: 11, color: Colors.deepPurple.shade900, alignRight: true);
+    _drawText(
+      canvas,
+      '${data.varY}-axis',
+      Offset(padL + 6, 2),
+      fontSize: 11,
+      color: Colors.deepPurple.shade900,
+    );
+    _drawText(
+      canvas,
+      '${data.varX}-axis',
+      Offset(padL + plotW, padT + plotH + 18),
+      fontSize: 11,
+      color: Colors.deepPurple.shade900,
+      alignRight: true,
+    );
 
     // Smooth Curve
     final Path path = Path();
@@ -1191,9 +1441,13 @@ class _PartialVariationGraphPainter extends CustomPainter {
         data.aVal <= maxY) {
       final Offset pa = toCanvas(0, data.aVal);
       canvas.drawCircle(pa, 5.0, Paint()..color = Colors.orange.shade800);
-      _drawText(canvas, 'a=${data.aVal.toStringAsFixed(0)}',
-          Offset(pa.dx + 8, pa.dy - 10),
-          fontSize: 9.5, color: Colors.orange.shade900);
+      _drawText(
+        canvas,
+        'a=${data.aVal.toStringAsFixed(0)}',
+        Offset(pa.dx + 8, pa.dy - 10),
+        fontSize: 9.5,
+        color: Colors.orange.shade900,
+      );
     }
 
     // Plot Given Pair 1 & Pair 2 in Blue
@@ -1203,7 +1457,10 @@ class _PartialVariationGraphPainter extends CustomPainter {
       _drawText(
         canvas,
         '(${pt.x.toStringAsFixed(0)}, ${pt.y.toStringAsFixed(0)})',
-        Offset(math.min(p.dx + 6, padL + plotW - 58), math.max(p.dy - 14, padT + 4)),
+        Offset(
+          math.min(p.dx + 6, padL + plotW - 58),
+          math.max(p.dy - 14, padT + 4),
+        ),
         fontSize: 9.5,
         color: Colors.blue.shade900,
       );
@@ -1217,7 +1474,10 @@ class _PartialVariationGraphPainter extends CustomPainter {
       _drawText(
         canvas,
         '(${data.x3!.toStringAsFixed(1)}, ${data.y3!.toStringAsFixed(1)})',
-        Offset(math.min(p3.dx + 6, padL + plotW - 64), math.max(p3.dy + 6, padT + 14)),
+        Offset(
+          math.min(p3.dx + 6, padL + plotW - 64),
+          math.max(p3.dy + 6, padT + 14),
+        ),
         fontSize: 10.0,
         color: Colors.green.shade900,
       );
@@ -1225,5 +1485,6 @@ class _PartialVariationGraphPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PartialVariationGraphPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _PartialVariationGraphPainter oldDelegate) =>
+      true;
 }

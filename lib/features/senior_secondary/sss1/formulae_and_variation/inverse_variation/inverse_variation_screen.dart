@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../../core/widgets/math_input_kit.dart';
 import 'inverse_variation_logic.dart';
 import 'inverse_variation_models.dart';
 
@@ -16,7 +17,7 @@ class InverseVariationScreen extends StatefulWidget {
 }
 
 class _InverseVariationScreenState extends State<InverseVariationScreen> {
-  int _inputMode = 1; // 0: AI Vision, 1: Manual Builder
+  int _inputMode = 1; // 0: AI Vision, 1: Visual Builder
   int _mode = 0; // 0: Standard/Power Inverse (y ∝ 1/x^p), 1: Ratio Change
   String _powerKey = '1'; // '1', '2', '3', '1/2'
 
@@ -83,7 +84,9 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
     if (inputText.isEmpty && _selectedImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter an inverse variation question or upload an image.'),
+          content: Text(
+            'Please enter an inverse variation question or upload an image.',
+          ),
         ),
       );
       return;
@@ -145,7 +148,8 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-                'AI extraction failed. Please select a practice preset or use the Manual Builder.'),
+              'AI extraction failed. Please select a practice preset or use the Visual Builder.',
+            ),
           ),
         );
       }
@@ -175,6 +179,45 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
     });
   }
 
+  String _activeYLabel() =>
+      _varYCtrl.text.trim().isEmpty ? 'y' : _varYCtrl.text.trim()[0];
+
+  String _activeXLabel() =>
+      _varXCtrl.text.trim().isEmpty ? 'x' : _varXCtrl.text.trim()[0];
+
+  /// Generates the live textbook LaTeX preview for the current inverse variation statement.
+  String _buildLivePreviewLaTeX() {
+    final String vY = _varYCtrl.text.trim().isEmpty
+        ? '\\square'
+        : MathInputSanitizer.termToLaTeX(_varYCtrl.text.trim()[0]);
+    final String vX = _varXCtrl.text.trim().isEmpty
+        ? '\\square'
+        : MathInputSanitizer.termToLaTeX(_varXCtrl.text.trim()[0]);
+
+    String denom;
+    switch (_powerKey) {
+      case '2':
+        denom = '$vX^2';
+        break;
+      case '3':
+        denom = '$vX^3';
+        break;
+      case '1/2':
+        denom = '\\sqrt{$vX}';
+        break;
+      default:
+        denom = vX;
+    }
+
+    final String baseProp = '$vY \\propto \\frac{1}{$denom}';
+    if (_mode == 1) {
+      final String a = _y1Ctrl.text.trim().isEmpty ? '\\square' : _y1Ctrl.text.trim();
+      final String b = _x1Ctrl.text.trim().isEmpty ? '\\square' : _x1Ctrl.text.trim();
+      return '$baseProp \\quad ($vX \\text{ in ratio } $a : $b)';
+    }
+    return baseProp;
+  }
+
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
@@ -186,89 +229,102 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
     );
   }
 
+  /// Renders rich pedagogical text supporting inline LaTeX (`$...$`),
+  /// bold callouts (`**...**`), and italic emphasis (`*...*`), including
+  /// inline LaTeX nested inside bold or italic spans.
   Widget _buildRichMathText(
       String text, {
         required TextStyle style,
         TextStyle? mathStyle,
       }) {
-    final RegExp inlineMathReg = RegExp(r'\$([^$]+)\$');
-    final Iterable<RegExpMatch> matches = inlineMathReg.allMatches(text);
-    if (matches.isEmpty) return Text(text, style: style);
+    final List<InlineSpan> spans = _parseInlineSpans(
+      text,
+      style: style,
+      mathStyle: mathStyle,
+    );
+    if (spans.length == 1 && spans.first is TextSpan) {
+      return Text(text, style: style);
+    }
+    return Text.rich(TextSpan(children: spans));
+  }
+
+  List<InlineSpan> _parseInlineSpans(
+      String text, {
+        required TextStyle style,
+        TextStyle? mathStyle,
+      }) {
+    final RegExp tokenReg = RegExp(
+      r'(\$[^$]+\$|\*\*[\s\S]+?\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*)',
+    );
+    final Iterable<RegExpMatch> matches = tokenReg.allMatches(text);
+    if (matches.isEmpty) {
+      return [TextSpan(text: text, style: style)];
+    }
 
     final List<InlineSpan> spans = [];
     int lastEnd = 0;
     for (final RegExpMatch m in matches) {
       if (m.start > lastEnd) {
         spans.add(
-            TextSpan(text: text.substring(lastEnd, m.start), style: style));
+          TextSpan(text: text.substring(lastEnd, m.start), style: style),
+        );
       }
-      final String latexExpr = (m.group(1) ?? '').trim();
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.0),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Math.tex(
-                latexExpr,
-                textStyle: mathStyle ??
-                    style.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.deepPurple,
-                    ),
-                onErrorFallback: (FlutterMathException e) => Text(
+      final String token = m.group(0)!;
+      if (token.startsWith(r'$') && token.endsWith(r'$')) {
+        final String latexExpr = token.substring(1, token.length - 1).trim();
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Math.tex(
                   latexExpr,
-                  style: mathStyle ??
+                  textStyle: mathStyle ??
                       style.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Colors.deepPurple,
                       ),
+                  onErrorFallback: (FlutterMathException e) => Text(
+                    latexExpr,
+                    style: mathStyle ??
+                        style.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.deepPurple,
+                        ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
+      } else if (token.startsWith('**') && token.endsWith('**')) {
+        final String inner = token.substring(2, token.length - 2);
+        spans.addAll(
+          _parseInlineSpans(
+            inner,
+            style: style.copyWith(fontWeight: FontWeight.bold),
+            mathStyle: mathStyle,
+          ),
+        );
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        final String inner = token.substring(1, token.length - 1);
+        spans.addAll(
+          _parseInlineSpans(
+            inner,
+            style: style.copyWith(fontStyle: FontStyle.italic),
+            mathStyle: mathStyle,
+          ),
+        );
+      }
       lastEnd = m.end;
     }
     if (lastEnd < text.length) {
       spans.add(TextSpan(text: text.substring(lastEnd), style: style));
     }
-    return Text.rich(TextSpan(children: spans));
-  }
-
-  Widget _buildTextField(
-      TextEditingController controller,
-      String label, {
-        String? hint,
-      }) {
-    return TextField(
-      controller: controller,
-      style: const TextStyle(
-        fontWeight: FontWeight.w600,
-        color: Colors.deepPurple,
-      ),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: Colors.deepPurple.shade700, fontSize: 12.5),
-        hintText: hint,
-        isDense: true,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding:
-        const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: Colors.deepPurple.shade200),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
-        ),
-      ),
-    );
+    return spans;
   }
 
   Widget _buildPresetsBar() {
@@ -276,7 +332,9 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("Optional Quick-Load Practice & WAEC/JAMB Examples:"),
+        _buildSectionTitle(
+          "Quick-Load WAEC & JAMB Inverse Variation Examples (1-Tap):",
+        ),
         const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -285,8 +343,11 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8.0),
                 child: ActionChip(
-                  avatar: const Icon(Icons.trending_down_rounded,
-                      size: 16, color: Colors.deepPurple),
+                  avatar: const Icon(
+                    Icons.trending_down_rounded,
+                    size: 16,
+                    color: Colors.deepPurple,
+                  ),
                   label: Text(
                     p.chipLabel,
                     style: const TextStyle(
@@ -311,7 +372,7 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("1. Select Inverse Variation Problem Mode:"),
+        _buildSectionTitle("1. Pick the Inverse Variation Type:"),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -335,8 +396,9 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
               selectedColor: Colors.deepPurple,
               backgroundColor: Colors.deepPurple.shade50,
               side: BorderSide(
-                color:
-                _mode == 0 ? Colors.deepPurple : Colors.deepPurple.shade200,
+                color: _mode == 0
+                    ? Colors.deepPurple
+                    : Colors.deepPurple.shade200,
               ),
               showCheckmark: false,
               onSelected: (_) => setState(() => _mode = 0),
@@ -359,8 +421,9 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
               selectedColor: Colors.deepPurple,
               backgroundColor: Colors.deepPurple.shade50,
               side: BorderSide(
-                color:
-                _mode == 1 ? Colors.deepPurple : Colors.deepPurple.shade200,
+                color: _mode == 1
+                    ? Colors.deepPurple
+                    : Colors.deepPurple.shade200,
               ),
               showCheckmark: false,
               onSelected: (_) => setState(() => _mode = 1),
@@ -372,12 +435,15 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
   }
 
   Widget _buildModeSpecificForm() {
-    const List<Map<String, String>> powers = [
-      {'k': '1', 'l': '1/x (Simple)'},
-      {'k': '2', 'l': '1/x² (Inv. Square)'},
-      {'k': '3', 'l': '1/x³ (Inv. Cube)'},
-      {'k': '1/2', 'l': '1/√x (Inv. Sq Root)'},
+    const List<({String k, String label, String tex})> powers = [
+      (k: '1', label: 'Simple', tex: '\\frac{1}{\\square}'),
+      (k: '2', label: 'Inv. Sq', tex: '\\frac{1}{\\square^2}'),
+      (k: '3', label: 'Inv. Cube', tex: '\\frac{1}{\\square^3}'),
+      (k: '1/2', label: 'Inv. Root', tex: '\\frac{1}{\\sqrt{\\square}}'),
     ];
+
+    final String yLbl = _activeYLabel();
+    final String xLbl = _activeXLabel();
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -389,84 +455,198 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionTitle(
-            _mode == 0
-                ? "2. Choose Inverse Power & Enter Known Pair + Follow-Up Queries:"
-                : "2. Choose Inverse Power & Enter Ratio Change a : b for x:",
+          LiveMathPreviewBanner(
+            label: 'Live Inverse Variation Preview:',
+            latex: _buildLivePreviewLaTeX(),
+            helperNote:
+            'Pick an inverse fraction shape and fill the boxes below!',
           ),
+          const SizedBox(height: 14),
+          _buildSectionTitle("2. Tap the Inverse Power / Root Shape:"),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: powers.map((p) {
-              final bool sel = _powerKey == p['k'];
+              final bool sel = _powerKey == p.k;
               return ChoiceChip(
                 visualDensity: VisualDensity.compact,
-                label: Text(
-                  p['l']!,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: sel ? Colors.white : Colors.deepPurple,
-                  ),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${p.label} ',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: sel ? Colors.white : Colors.deepPurple,
+                      ),
+                    ),
+                    Math.tex(
+                      p.tex,
+                      textStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: sel ? Colors.amberAccent : Colors.deepPurple,
+                      ),
+                    ),
+                  ],
                 ),
                 selected: sel,
                 selectedColor: Colors.deepPurple,
                 backgroundColor: Colors.white,
                 showCheckmark: false,
-                onSelected: (_) => setState(() => _powerKey = p['k']!),
+                onSelected: (_) => setState(() => _powerKey = p.k),
               );
             }).toList(),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildTextField(_varYCtrl, "Left Var (e.g. R, v, y)", hint: "y"),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildTextField(_varXCtrl, "Denom Var (e.g. d, w, x)", hint: "x"),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildTextField(
-                  _y1Ctrl,
-                  _mode == 0 ? "Initial y₁" : "New Ratio Part (a)",
-                  hint: _mode == 0 ? "e.g. 0.32 or 120" : "e.g. 4",
+          const SizedBox(height: 14),
+          _buildSectionTitle("3. Fill in Your Variable Letters:"),
+          const SizedBox(height: 8),
+          Center(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                MathSlotBox(
+                  controller: _varYCtrl,
+                  hint: 'y',
+                  label: 'Left',
+                  width: 72,
+                  onChanged: () => setState(() {}),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildTextField(
-                  _x1Ctrl,
-                  _mode == 0 ? "Initial x₁" : "Old Ratio Part (b)",
-                  hint: _mode == 0 ? "e.g. 1.5 or 6" : "e.g. 3",
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    '∝',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.deepPurple,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                Column(
+                  children: [
+                    const Text(
+                      '1',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.deepPurple,
+                      ),
+                    ),
+                    Container(
+                      width: 74,
+                      height: 2.2,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: Colors.deepPurple,
+                    ),
+                    MathSlotBox(
+                      controller: _varXCtrl,
+                      hint: 'x',
+                      label: 'Bottom',
+                      width: 72,
+                      onChanged: () => setState(() {}),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
+          const SizedBox(height: 16),
           if (_mode == 0) ...[
-            const SizedBox(height: 10),
+            _buildSectionTitle("4. Enter the Known Pair (To Find Constant k):"),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
-                  child: _buildTextField(
-                    _qXCtrl,
-                    "Find y when x = (Opt.)",
-                    hint: "e.g. 9 or 6",
+                  child: MathSlotBox(
+                    controller: _y1Ctrl,
+                    label: 'Given $yLbl',
+                    hint: 'e.g. 0.32 or 120',
+                    onChanged: () => setState(() {}),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'when',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.deepPurple,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
                 Expanded(
-                  child: _buildTextField(
-                    _qYCtrl,
-                    "Find x when y = (Opt.)",
-                    hint: "e.g. 18 or 2 1/2",
+                  child: MathSlotBox(
+                    controller: _x1Ctrl,
+                    label: 'Given $xLbl',
+                    hint: 'e.g. 1.5 or 6',
+                    onChanged: () => setState(() {}),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _buildSectionTitle(
+              "5. Optional Follow-Up Questions (Leave Blank If Not Asked):",
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: MathSlotBox(
+                    controller: _qXCtrl,
+                    label: 'Find $yLbl when $xLbl =',
+                    hint: 'e.g. 9 or 6',
+                    onChanged: () => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: MathSlotBox(
+                    controller: _qYCtrl,
+                    label: 'Find $xLbl when $yLbl =',
+                    hint: 'e.g. 18 or 2 1/2',
+                    onChanged: () => setState(() {}),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            _buildSectionTitle("4. Enter the Ratio Change for $xLbl (New : Old):"),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: MathSlotBox(
+                    controller: _y1Ctrl,
+                    label: 'New Ratio (a)',
+                    hint: 'e.g. 4',
+                    keyboardType: TextInputType.number,
+                    onChanged: () => setState(() {}),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    ':',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.deepPurple,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: MathSlotBox(
+                    controller: _x1Ctrl,
+                    label: 'Old Ratio (b)',
+                    hint: 'e.g. 3',
+                    keyboardType: TextInputType.number,
+                    onChanged: () => setState(() {}),
                   ),
                 ),
               ],
@@ -491,7 +671,7 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
               0: Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  "📷 AI Vision",
+                  "📷 AI Photo / Text",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13.5,
@@ -502,7 +682,7 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
               1: Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  "🛠️ Manual Builder",
+                  "🧩 Visual Builder",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13.5,
@@ -575,13 +755,19 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
               children: [
                 const Icon(Icons.check_circle, color: Colors.green),
                 const SizedBox(width: 8),
-                const Text("Image Attached",
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, color: Colors.green)),
+                const Text(
+                  "Image Attached",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green,
+                  ),
+                ),
                 TextButton(
                   onPressed: () => setState(() => _selectedImage = null),
-                  child:
-                  const Text("Remove", style: TextStyle(color: Colors.red)),
+                  child: const Text(
+                    "Remove",
+                    style: TextStyle(color: Colors.red),
+                  ),
                 ),
               ],
             ),
@@ -595,14 +781,16 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
               labelStyle: const TextStyle(color: Colors.deepPurple),
               hintText:
               "e.g. Resistance R varies inversely as the square of diameter d. If R = 0.32 when d = 1.5, find d when R = 18.",
-              border:
-              OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 16),
           if (_isLoadingAI)
             const Center(
-                child: CircularProgressIndicator(color: Colors.deepPurple))
+              child: CircularProgressIndicator(color: Colors.deepPurple),
+            )
           else
             ElevatedButton.icon(
               onPressed: _solveWithAI,
@@ -610,15 +798,17 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
               label: const Text(
                 "Extract & Solve Inverse Variation",
                 style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white),
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 56),
                 backgroundColor: Colors.deepPurple,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
         ] else ...[
@@ -634,15 +824,17 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
             label: const Text(
               "Solve & Plot Inverse Variation Step-by-Step",
               style: TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white),
+                fontSize: 16.5,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(double.infinity, 56),
               backgroundColor: Colors.deepPurple,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ],
@@ -828,7 +1020,10 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
           child: Text(
             _result!.errorMessage ?? "Invalid input.",
             style: const TextStyle(
-                color: Colors.red, fontWeight: FontWeight.bold, fontSize: 16),
+              color: Colors.red,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -878,7 +1073,10 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
             borderRadius: BorderRadius.circular(12),
             boxShadow: const [
               BoxShadow(
-                  color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))
+                color: Colors.black12,
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
             ],
           ),
           child: ClipRRect(
@@ -957,11 +1155,14 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
           color: Colors.deepPurple.shade50,
           elevation: 0.5,
           margin: EdgeInsets.zero,
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Padding(
-            padding:
-            const EdgeInsets.symmetric(vertical: 20.0, horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(
+              vertical: 20.0,
+              horizontal: 16.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1012,11 +1213,14 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
           return Card(
             margin: const EdgeInsets.symmetric(vertical: 6),
             elevation: 1,
-            shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: ListTile(
-              contentPadding:
-              const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 16,
+              ),
               leading: CircleAvatar(
                 backgroundColor: Colors.deepPurple.shade100,
                 foregroundColor: Colors.deepPurple,
@@ -1065,8 +1269,9 @@ class _InverseVariationScreenState extends State<InverseVariationScreen> {
                         children: [
                           for (final String mLine in mathLines)
                             Padding(
-                              padding:
-                              const EdgeInsets.symmetric(vertical: 5.0),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 5.0,
+                              ),
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Math.tex(
@@ -1194,12 +1399,21 @@ class _InverseHyperbolaPainter extends CustomPainter {
       final double gy = maxY * i / 4;
       canvas.drawLine(toCanvas(gx, 0), toCanvas(gx, maxY), gridPaint);
       canvas.drawLine(toCanvas(0, gy), toCanvas(maxX, gy), gridPaint);
-      _drawText(canvas, gx.toStringAsFixed(1),
-          Offset(toCanvas(gx, 0).dx, padT + plotH + 6),
-          fontSize: 9.5, centerX: true);
-      _drawText(canvas, gy.toStringAsFixed(1),
-          Offset(padL - 6, toCanvas(0, gy).dy),
-          fontSize: 9.5, alignRight: true, centerY: true);
+      _drawText(
+        canvas,
+        gx.toStringAsFixed(1),
+        Offset(toCanvas(gx, 0).dx, padT + plotH + 6),
+        fontSize: 9.5,
+        centerX: true,
+      );
+      _drawText(
+        canvas,
+        gy.toStringAsFixed(1),
+        Offset(padL - 6, toCanvas(0, gy).dy),
+        fontSize: 9.5,
+        alignRight: true,
+        centerY: true,
+      );
     }
 
     // Axes
@@ -1207,14 +1421,27 @@ class _InverseHyperbolaPainter extends CustomPainter {
       ..color = Colors.deepPurple.shade800
       ..strokeWidth = 2.0;
     canvas.drawLine(
-        toCanvas(0, 0), Offset(padL + plotW + 8, padT + plotH), axisPaint);
+      toCanvas(0, 0),
+      Offset(padL + plotW + 8, padT + plotH),
+      axisPaint,
+    );
     canvas.drawLine(toCanvas(0, 0), Offset(padL, padT - 6), axisPaint);
 
-    _drawText(canvas, '${data.varY}-axis', Offset(padL + 6, 2),
-        fontSize: 11, color: Colors.deepPurple.shade900);
-    _drawText(canvas, '${data.varX}-axis',
-        Offset(padL + plotW, padT + plotH + 18),
-        fontSize: 11, color: Colors.deepPurple.shade900, alignRight: true);
+    _drawText(
+      canvas,
+      '${data.varY}-axis',
+      Offset(padL + 6, 2),
+      fontSize: 11,
+      color: Colors.deepPurple.shade900,
+    );
+    _drawText(
+      canvas,
+      '${data.varX}-axis',
+      Offset(padL + plotW, padT + plotH + 18),
+      fontSize: 11,
+      color: Colors.deepPurple.shade900,
+      alignRight: true,
+    );
 
     // Smooth Hyperbolic Decay Curve y = k / x^p
     final Path path = Path();
@@ -1250,7 +1477,10 @@ class _InverseHyperbolaPainter extends CustomPainter {
     _drawText(
       canvas,
       '(${data.x1.toStringAsFixed(1)}, ${data.y1.toStringAsFixed(1)})',
-      Offset(math.min(p1.dx + 6, padL + plotW - 64), math.max(p1.dy - 14, padT + 4)),
+      Offset(
+        math.min(p1.dx + 6, padL + plotW - 64),
+        math.max(p1.dy - 14, padT + 4),
+      ),
       fontSize: 10.5,
       color: Colors.blue.shade900,
     );
@@ -1268,7 +1498,10 @@ class _InverseHyperbolaPainter extends CustomPainter {
       _drawText(
         canvas,
         '(${data.x2!.toStringAsFixed(1)}, ${data.y2!.toStringAsFixed(1)})',
-        Offset(math.min(p2.dx + 6, padL + plotW - 64), math.max(p2.dy + 6, padT + 14)),
+        Offset(
+          math.min(p2.dx + 6, padL + plotW - 64),
+          math.max(p2.dy + 6, padT + 14),
+        ),
         fontSize: 10.5,
         color: Colors.green.shade900,
       );

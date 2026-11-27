@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../../../core/widgets/math_input_kit.dart';
 import 'direct_variation_models.dart';
 
 /// Exact Rational Number helper so constants like k = 5/6, 3/4, and mixed results like 7 1/5 stay exact!
@@ -30,9 +31,10 @@ class _DirFrac {
   }
 
   factory _DirFrac.parse(String raw) {
-    final String s = raw.trim().replaceAll('−', '-').replaceAll(',', '');
-    if (s.isEmpty) throw const FormatException('Empty number.');
+    final String s = MathInputSanitizer.sanitize(raw).replaceAll(',', '').trim();
+    if (s.isEmpty) throw const FormatException('Please enter a valid number.');
 
+    // Mixed fraction e.g. "7 1/5" or "-2 1/2"
     final RegExp mixedReg = RegExp(r'^([+-]?\d+)\s+(\d+)\s*/\s*(\d+)$');
     final Match? mm = mixedReg.firstMatch(s);
     if (mm != null) {
@@ -43,18 +45,20 @@ class _DirFrac {
       return _DirFrac.from(sign * (w.abs() * d + n), d);
     }
 
+    // Simple fraction e.g. "5/6"
     final RegExp fracReg = RegExp(r'^([+-]?\d+)\s*/\s*(\d+)$');
     final Match? fm = fracReg.firstMatch(s);
     if (fm != null) {
       return _DirFrac.from(int.parse(fm.group(1)!), int.parse(fm.group(2)!));
     }
 
+    // Decimal e.g. "3.6"
     if (s.contains('.')) {
       final bool neg = s.startsWith('-');
       final String clean = neg ? s.substring(1) : s;
       final List<String> p = clean.split('.');
       final int d = math.pow(10, p[1].length).toInt();
-      final int n = int.parse(p[0]) * d + int.parse(p[1]);
+      final int n = int.parse(p[0].isEmpty ? '0' : p[0]) * d + int.parse(p[1]);
       return _DirFrac.from(neg ? -n : n, d);
     }
 
@@ -74,6 +78,7 @@ class _DirFrac {
   double get toDouble => num / den;
   bool get isInt => den == 1;
   bool get isNeg => num < 0;
+  bool get isMixed => den != 1 && num.abs() > den;
 
   String toLaTeX() {
     if (num == 0) return '0';
@@ -92,6 +97,18 @@ class _DirFrac {
     if (r == 0) return '$sign$w';
     return '$sign$w\\frac{$r}{$den}';
   }
+
+  /// Reciprocal as LaTeX (used to show "Keep, Change, Flip" clearly).
+  String reciprocalLaTeX() {
+    if (num == 0) throw const FormatException('Zero has no reciprocal.');
+    final String sign = num < 0 ? '-' : '';
+    final int an = num.abs();
+    if (an == 1) return '$sign$den';
+    return '$sign\\frac{$den}{$an}';
+  }
+
+  /// Formats magnitude (always positive) as LaTeX for shifted expressions like (y - 3) or (y + 2).
+  String absLaTeX() => _DirFrac(num.abs(), den).toLaTeX();
 }
 
 class DirectVariationLogic {
@@ -209,26 +226,52 @@ class DirectVariationLogic {
   }
 
   static ({double expDouble, String xExprLaTeX, String xNamePlain}) _powerMeta(
-      String varX, String powerKey) {
+      String varX,
+      String powerKey,
+      ) {
     switch (powerKey) {
       case '2':
-        return (expDouble: 2.0, xExprLaTeX: '${varX}^2', xNamePlain: 'square of $varX');
+        return (
+        expDouble: 2.0,
+        xExprLaTeX: '${varX}^2',
+        xNamePlain: 'square of $varX',
+        );
       case '3':
-        return (expDouble: 3.0, xExprLaTeX: '${varX}^3', xNamePlain: 'cube of $varX');
+        return (
+        expDouble: 3.0,
+        xExprLaTeX: '${varX}^3',
+        xNamePlain: 'cube of $varX',
+        );
       case '1/2':
         return (
         expDouble: 0.5,
         xExprLaTeX: '\\sqrt{$varX}',
-        xNamePlain: 'square root of $varX'
+        xNamePlain: 'square root of $varX',
         );
       case '1/3':
         return (
         expDouble: 1.0 / 3.0,
         xExprLaTeX: '\\sqrt[3]{$varX}',
-        xNamePlain: 'cube root of $varX'
+        xNamePlain: 'cube root of $varX',
         );
       default:
         return (expDouble: 1.0, xExprLaTeX: varX, xNamePlain: varX);
+    }
+  }
+
+  /// Formats substituting a concrete value `valLaTeX` into the power/root expression.
+  static String _subPowerExprLaTeX(String valLaTeX, String powerKey) {
+    switch (powerKey) {
+      case '2':
+        return '($valLaTeX)^2';
+      case '3':
+        return '($valLaTeX)^3';
+      case '1/2':
+        return '\\sqrt{$valLaTeX}';
+      case '1/3':
+        return '\\sqrt[3]{$valLaTeX}';
+      default:
+        return valLaTeX;
     }
   }
 
@@ -247,18 +290,32 @@ class DirectVariationLogic {
   }
 
   /// Solves x^p = val for x > 0 exactly as a fraction if possible.
-  static ({String exactLaTeX, double decVal}) _invertPower(
-      _DirFrac val, String powerKey) {
+  static ({String exactLaTeX, double decVal, bool isExact}) _invertPower(
+      _DirFrac val,
+      String powerKey,
+      ) {
     if (powerKey == '1') {
-      return (exactLaTeX: val.toMixedLaTeX(), decVal: val.toDouble);
+      return (
+      exactLaTeX: val.toMixedLaTeX(),
+      decVal: val.toDouble,
+      isExact: true,
+      );
     }
     if (powerKey == '1/2') {
       final _DirFrac sq = val * val;
-      return (exactLaTeX: sq.toMixedLaTeX(), decVal: sq.toDouble);
+      return (
+      exactLaTeX: sq.toMixedLaTeX(),
+      decVal: sq.toDouble,
+      isExact: true,
+      );
     }
     if (powerKey == '1/3') {
       final _DirFrac cb = val * val * val;
-      return (exactLaTeX: cb.toMixedLaTeX(), decVal: cb.toDouble);
+      return (
+      exactLaTeX: cb.toMixedLaTeX(),
+      decVal: cb.toDouble,
+      isExact: true,
+      );
     }
     final int q = powerKey == '2' ? 2 : 3;
     if (val.num < 0 && q.isEven) {
@@ -270,11 +327,19 @@ class DirectVariationLogic {
     final int? rd = _exactIntRoot(val.den, q);
     if (rn != null && rd != null) {
       final _DirFrac root = _DirFrac.from(rn, rd);
-      return (exactLaTeX: root.toMixedLaTeX(), decVal: root.toDouble);
+      return (
+      exactLaTeX: root.toMixedLaTeX(),
+      decVal: root.toDouble,
+      isExact: true,
+      );
     }
     final double approx = math.pow(val.toDouble.abs(), 1.0 / q).toDouble();
     final double signed = val.isNeg ? -approx : approx;
-    return (exactLaTeX: _cleanDouble(signed, maxDec: 3), decVal: signed);
+    return (
+    exactLaTeX: _cleanDouble(signed, maxDec: 3),
+    decVal: signed,
+    isExact: false,
+    );
   }
 
   // ===========================================================================
@@ -302,54 +367,99 @@ class DirectVariationLogic {
       final _DirFrac x1 = _DirFrac.parse(x1Raw);
 
       final meta = _powerMeta(vX, powerKey);
-      if ((powerKey == '1/2') && x1.toDouble < 0) {
-        throw FormatException('$vX must be non-negative for square root variation.');
+      if (powerKey == '1/2' && x1.toDouble < 0) {
+        throw FormatException(
+          '$vX must be non-negative for square root variation.',
+        );
       }
 
       // Evaluate x1^p
       final _DirFrac? x1PowExact = _evalPowerExact(x1, powerKey);
-      final double x1PowDouble = math.pow(x1.toDouble, meta.expDouble).toDouble();
+      final double x1PowDouble =
+      math.pow(x1.toDouble, meta.expDouble).toDouble();
       if (x1PowDouble == 0) {
-        throw FormatException('Initial value $vX = 0 cannot determine constant k.');
+        throw FormatException(
+          'Initial value $vX = 0 cannot determine the constant k.',
+        );
       }
 
       final _DirFrac lhs1 = y1 + shiftC; // y1 + c0 (equals y1 when mode == 0)
+      if (lhs1.num == 0) {
+        throw FormatException(
+          'Initial left-hand side evaluates to 0, which gives k = 0 and cannot define a variation law.',
+        );
+      }
+
       final _DirFrac kExact = x1PowExact != null
           ? (lhs1 / x1PowExact)
-          : _DirFrac.parse(_cleanDouble(lhs1.toDouble / x1PowDouble, maxDec: 5));
+          : _DirFrac.parse(
+        _cleanDouble(lhs1.toDouble / x1PowDouble, maxDec: 5),
+      );
 
-      final String lhsSymbolLaTeX = shiftC.num == 0
-          ? vY
-          : '($vY ${shiftC.isNeg ? '- ${shiftC.num.abs()}' : '+ ${shiftC.num}'})';
-      final String propStatementLaTeX = '$lhsSymbolLaTeX \\propto ${meta.xExprLaTeX}';
+      final bool hasShift = shiftC.num != 0;
+      final String shiftSign = shiftC.isNeg ? '-' : '+';
+      final String shiftInvSign = shiftC.isNeg ? '+' : '-';
+      final String shiftAbs = shiftC.absLaTeX();
+
+      final String lhsSymbolLaTeX =
+      hasShift ? '($vY $shiftSign $shiftAbs)' : vY;
+      final String propStatementLaTeX =
+          '$lhsSymbolLaTeX \\propto ${meta.xExprLaTeX}';
       final String kEqGeneralLaTeX = '$lhsSymbolLaTeX = k${meta.xExprLaTeX}';
 
       final String kLaTeX = kExact.toLaTeX();
       final String kMixed = kExact.toMixedLaTeX();
       final String kDec = _cleanDouble(kExact.toDouble, maxDec: 4);
+      final String kCoeff = kExact.isInt ? kLaTeX : '\\left($kLaTeX\\right)';
 
-      final String x1PowDisp =
-      x1PowExact != null ? x1PowExact.toLaTeX() : _cleanDouble(x1PowDouble, maxDec: 4);
+      final String x1Disp = x1.toLaTeX();
+      final String y1Disp = y1.toLaTeX();
+      final String x1SubExpr = _subPowerExprLaTeX(x1Disp, powerKey);
+      final String x1PowDisp = x1PowExact != null
+          ? x1PowExact.toLaTeX()
+          : _cleanDouble(x1PowDouble, maxDec: 4);
 
       // Connecting Formula (Law)
-      final String lawLaTeX = shiftC.num == 0
-          ? '$vY = ${kExact.isInt ? kLaTeX : '\\left($kLaTeX\\right)'}${meta.xExprLaTeX}'
-          : '$lhsSymbolLaTeX = ${kExact.isInt ? kLaTeX : '\\left($kLaTeX\\right)'}${meta.xExprLaTeX} \\implies $vY = ${kExact.isInt ? kLaTeX : '\\left($kLaTeX\\right)'}${meta.xExprLaTeX} ${shiftC.isNeg ? '+ ${shiftC.num.abs()}' : '- ${shiftC.num}'}';
+      final String shiftedLawBeforeMove =
+          '$lhsSymbolLaTeX = $kCoeff${meta.xExprLaTeX}';
+      final String shortLawLaTeX = hasShift
+          ? '$vY = $kLaTeX${meta.xExprLaTeX} $shiftInvSign $shiftAbs'
+          : '$vY = $kLaTeX${meta.xExprLaTeX}';
+      final String lawLaTeX = hasShift
+          ? '$shiftedLawBeforeMove \\implies $vY = $kCoeff${meta.xExprLaTeX} $shiftInvSign $shiftAbs'
+          : '$vY = $kCoeff${meta.xExprLaTeX}';
 
-      final String shortLawLaTeX = shiftC.num == 0
-          ? '$vY = $kLaTeX${meta.xExprLaTeX}'
-          : '$vY = $kLaTeX${meta.xExprLaTeX} ${shiftC.isNeg ? '+ ${shiftC.num.abs()}' : '- ${shiftC.num}'}';
-
-      final List<String> step2Lines = [
+      // Detailed Step 2 & Step 3 math lines (zero skipped arithmetic!)
+      final List<String> subPairLines = [
         kEqGeneralLaTeX,
-        if (shiftC.num != 0)
-          '(${y1.toLaTeX()} ${shiftC.isNeg ? '- ${shiftC.num.abs()}' : '+ ${shiftC.num}'}) = k \\times (${x1.toLaTeX()})${powerKey == '1' ? '' : '^{$powerKey}'}',
-        '${lhs1.toLaTeX()} = k(${x1PowDisp})',
-        'k = \\frac{${lhs1.toLaTeX()}}{$x1PowDisp} = \\mathbf{$kLaTeX}${!kExact.isInt ? ' \\; ($kDec)' : ''}',
+        if (hasShift)
+          '($y1Disp $shiftSign $shiftAbs) = k \\times $x1SubExpr'
+        else
+          '$y1Disp = k \\times $x1SubExpr',
+        if (hasShift || powerKey != '1')
+          '${lhs1.toLaTeX()} = k($x1PowDisp)',
+      ];
+
+      final List<String> solveKLines = [
+        '${lhs1.toLaTeX()} = k($x1PowDisp)',
+        '\\frac{${lhs1.toLaTeX()}}{$x1PowDisp} = \\frac{k($x1PowDisp)}{$x1PowDisp}',
+        if (x1PowExact != null && !x1PowExact.isInt)
+          'k = ${lhs1.toLaTeX()} \\div $x1PowDisp = ${lhs1.toLaTeX()} \\times ${x1PowExact.reciprocalLaTeX()}',
+        'k = \\mathbf{$kLaTeX}${!kExact.isInt ? ' = $kMixed \\; ($kDec)' : ''}',
+      ];
+
+      final List<String> stateLawLines = [
+        kEqGeneralLaTeX,
+        if (hasShift) ...[
+          shiftedLawBeforeMove,
+          '$vY = $kCoeff${meta.xExprLaTeX} $shiftInvSign $shiftAbs',
+        ] else
+          '\\therefore \\; \\mathbf{$shortLawLaTeX}',
       ];
 
       final Map<String, String> finalAnswers = {
-        'Constant (k)': '\\mathbf{k = $kMixed}${!kExact.isInt ? ' \\; ($kDec)' : ''}',
+        'Constant (k)':
+        '\\mathbf{k = $kMixed}${!kExact.isInt ? ' \\; ($kDec)' : ''}',
         'Connecting Law': '\\mathbf{$shortLawLaTeX}',
       };
 
@@ -357,54 +467,91 @@ class DirectVariationLogic {
       final List<DirectVarStep> followUpSteps = [];
       double? plottedX2;
       double? plottedY2;
+      int nextStepNum = 5;
 
-      // Optional Query 1 (Forward): Find y when x = x2
+      // -----------------------------------------------------------------------
+      // OPTIONAL QUERY 1 (FORWARD): Find y when x = x2
+      // -----------------------------------------------------------------------
       if (queryXRaw.trim().isNotEmpty) {
         final _DirFrac x2 = _DirFrac.parse(queryXRaw);
+        if (powerKey == '1/2' && x2.toDouble < 0) {
+          throw FormatException(
+            'Query value $vX must be non-negative for square root variation.',
+          );
+        }
         final _DirFrac? x2PowExact = _evalPowerExact(x2, powerKey);
         final double x2PowD = math.pow(x2.toDouble, meta.expDouble).toDouble();
+        final String x2Disp = x2.toLaTeX();
+        final String x2SubExpr = _subPowerExprLaTeX(x2Disp, powerKey);
+        final String x2PowStr =
+        x2PowExact != null ? x2PowExact.toLaTeX() : _cleanDouble(x2PowD);
 
+        String prodStr;
         String y2AnsLaTeX;
         double y2Double;
         if (x2PowExact != null) {
-          final _DirFrac y2Rat = (kExact * x2PowExact) - shiftC;
+          final _DirFrac prodRat = kExact * x2PowExact;
+          prodStr = prodRat.toLaTeX();
+          final _DirFrac y2Rat = prodRat - shiftC;
           y2Double = y2Rat.toDouble;
           y2AnsLaTeX = y2Rat.isInt
               ? y2Rat.toLaTeX()
               : '${y2Rat.toLaTeX()} = ${y2Rat.toMixedLaTeX()} \\; (${_cleanDouble(y2Double)})';
         } else {
-          y2Double = kExact.toDouble * x2PowD - shiftC.toDouble;
+          final double prodD = kExact.toDouble * x2PowD;
+          prodStr = _cleanDouble(prodD);
+          y2Double = prodD - shiftC.toDouble;
           y2AnsLaTeX = _cleanDouble(y2Double);
         }
         plottedX2 = x2.toDouble;
         plottedY2 = y2Double;
 
-        final String x2PowStr =
-        x2PowExact != null ? x2PowExact.toLaTeX() : _cleanDouble(x2PowD);
         final List<String> q1Lines = [
-          '\\text{Substitute } $vX = ${x2.toLaTeX()} \\text{ into } $shortLawLaTeX:',
-          if (shiftC.num == 0)
-            '$vY = \\left($kLaTeX\\right) \\times ($x2PowStr) = \\mathbf{$y2AnsLaTeX}'
-          else ...[
-            '$vY ${shiftC.isNeg ? '- ${shiftC.num.abs()}' : '+ ${shiftC.num}'} = \\left($kLaTeX\\right)($x2PowStr) = ${(kExact * (x2PowExact ?? _DirFrac.parse(x2PowStr))).toLaTeX()}',
-            '$vY = \\mathbf{$y2AnsLaTeX}',
-          ],
+          shortLawLaTeX,
+          if (hasShift)
+            '$vY = $kCoeff \\times $x2SubExpr $shiftInvSign $shiftAbs'
+          else
+            '$vY = $kCoeff \\times $x2SubExpr',
+          if (powerKey != '1')
+            hasShift
+                ? '$vY = $kCoeff \\times ($x2PowStr) $shiftInvSign $shiftAbs'
+                : '$vY = $kCoeff \\times ($x2PowStr)',
+          if (hasShift) ...[
+            '$vY = $prodStr $shiftInvSign $shiftAbs',
+            '\\therefore \\; $vY = \\mathbf{$y2AnsLaTeX}',
+          ] else
+            '\\therefore \\; $vY = \\mathbf{$y2AnsLaTeX}',
         ];
+
+        final String powerTip = powerKey == '1'
+            ? ''
+            : '• **BODMAS First:** Always evaluate the ${meta.xNamePlain} **BEFORE** multiplying by \$k\$: \$$x2SubExpr = $x2PowStr\$.\n';
+        final String shiftTip = hasShift
+            ? '• Finally, ${shiftC.isNeg ? 'add' : 'subtract'} \$$shiftAbs\$ to get \$$vY = $prodStr $shiftInvSign $shiftAbs\$.'
+            : '• Multiply \$$kLaTeX\$ by \$$x2PowStr\$ and simplify to lowest terms.';
+
         followUpWorkings.addAll([
           '',
-          '\\textbf{Forward Query: Find } $vY \\textbf{ when } $vX = ${x2.toLaTeX()}',
+          '\\textbf{Step $nextStepNum (Forward Query): Find } $vY \\textbf{ when } $vX = $x2Disp',
           ...q1Lines,
         ]);
-        followUpSteps.add(DirectVarStep(
-          title: 'Step 4 (Forward): Find \$$vY\$ When \$$vX = ${x2.toLaTeX()}\$',
-          description:
-          '• Substitute \$$vX = ${x2.toLaTeX()}\$ into our connecting formula and simplify carefully.',
-          mathLinesLaTeX: q1Lines,
-        ));
-        finalAnswers['$vY when $vX = ${x2.toLaTeX()}'] = '\\mathbf{$y2AnsLaTeX}';
+        followUpSteps.add(
+          DirectVarStep(
+            title: 'Step $nextStepNum (Forward): Find \$$vY\$ When \$$vX = $x2Disp\$',
+            description:
+            '• **Goal:** Plug the new value \$$vX = $x2Disp\$ straight into our connecting formula \$$shortLawLaTeX\$.\n'
+                '$powerTip'
+                '$shiftTip',
+            mathLinesLaTeX: q1Lines,
+          ),
+        );
+        finalAnswers['$vY when $vX = $x2Disp'] = '\\mathbf{$y2AnsLaTeX}';
+        nextStepNum++;
       }
 
-      // Optional Query 2 (Reverse): Find x when y = y2
+      // -----------------------------------------------------------------------
+      // OPTIONAL QUERY 2 (REVERSE): Find x when y = y2
+      // -----------------------------------------------------------------------
       if (queryYRaw.trim().isNotEmpty) {
         final _DirFrac y2 = _DirFrac.parse(queryYRaw);
         final _DirFrac lhs2 = y2 + shiftC;
@@ -414,28 +561,75 @@ class DirectVariationLogic {
         plottedX2 ??= invRes.decVal;
         plottedY2 ??= y2.toDouble;
 
+        final String y2Disp = y2.toLaTeX();
+        final String lhs2Disp = lhs2.toLaTeX();
+        final String targetDisp = xPowTarget.toLaTeX();
+
         final List<String> q2Lines = [
-          '\\text{Substitute } $vY = ${y2.toLaTeX()} \\text{ into } $shortLawLaTeX:',
-          '${lhs2.toLaTeX()} = \\left($kLaTeX\\right)${meta.xExprLaTeX}',
-          '${meta.xExprLaTeX} = \\frac{${lhs2.toLaTeX()}}{$kLaTeX} = \\mathbf{${xPowTarget.toLaTeX()}}',
-          if (powerKey != '1')
-            '$vX = \\mathbf{${invRes.exactLaTeX}} \\; (${_cleanDouble(invRes.decVal)})'
-          else
-            '\\therefore \\; $vX = \\mathbf{${invRes.exactLaTeX}} \\; (${_cleanDouble(invRes.decVal)})',
+          if (hasShift) ...[
+            shiftedLawBeforeMove,
+            '($y2Disp $shiftSign $shiftAbs) = $kCoeff${meta.xExprLaTeX}',
+            '$lhs2Disp = $kCoeff${meta.xExprLaTeX}',
+          ] else ...[
+            shortLawLaTeX,
+            '$y2Disp = $kCoeff${meta.xExprLaTeX}',
+          ],
+          if (!kExact.isInt) ...[
+            '${meta.xExprLaTeX} = $lhs2Disp \\div $kLaTeX = $lhs2Disp \\times ${kExact.reciprocalLaTeX()}',
+            '${meta.xExprLaTeX} = \\mathbf{$targetDisp}',
+          ] else
+            '${meta.xExprLaTeX} = \\frac{$lhs2Disp}{$kLaTeX} = \\mathbf{$targetDisp}',
+          if (powerKey == '2')
+            '$vX = \\sqrt{$targetDisp} = \\mathbf{${invRes.exactLaTeX}}${!invRes.isExact ? '' : ' \\; (\\text{or } \\pm ${invRes.exactLaTeX})'}'
+          else if (powerKey == '3')
+            '$vX = \\sqrt[3]{$targetDisp} = \\mathbf{${invRes.exactLaTeX}}'
+          else if (powerKey == '1/2')
+              '$vX = ($targetDisp)^2 = \\mathbf{${invRes.exactLaTeX}}'
+            else if (powerKey == '1/3')
+                '$vX = ($targetDisp)^3 = \\mathbf{${invRes.exactLaTeX}}'
+              else
+                '\\therefore \\; $vX = \\mathbf{${invRes.exactLaTeX}}${!xPowTarget.isInt ? ' \\; (${_cleanDouble(invRes.decVal)})' : ''}',
         ];
+
+        final String kDivExplanation = !kExact.isInt
+            ? '• **Keep, Change, Flip!** To divide \$$lhs2Disp\$ by the fraction \$k = $kLaTeX\$, keep \$$lhs2Disp\$, change \$\\div\$ to \$\\times\$, and flip \$$kLaTeX\$ to \$${kExact.reciprocalLaTeX()}\$! That gives \$${meta.xExprLaTeX} = $targetDisp\$.\n'
+            : '• **Balance Scale Rule:** Divide **BOTH** sides by \$k = $kLaTeX\$ to isolate \$${meta.xExprLaTeX} = $targetDisp\$.\n';
+
+        String undoPowerTip = '';
+        if (powerKey == '2') {
+          undoPowerTip =
+          '• **Undo the Square:** Take the square root of both sides (\$\\sqrt{$targetDisp}\$) to get \$$vX = ${invRes.exactLaTeX}\$!';
+        } else if (powerKey == '3') {
+          undoPowerTip =
+          '• **Undo the Cube:** Take the cube root of both sides (\$\\sqrt[3]{$targetDisp}\$) to get \$$vX = ${invRes.exactLaTeX}\$!';
+        } else if (powerKey == '1/2') {
+          undoPowerTip =
+          '• **Undo the Square Root:** Square **BOTH** sides (\$($targetDisp)^2\$) so the square root disappears, giving \$$vX = ${invRes.exactLaTeX}\$!';
+        } else if (powerKey == '1/3') {
+          undoPowerTip =
+          '• **Undo the Cube Root:** Cube **BOTH** sides (\$($targetDisp)^3\$) to get \$$vX = ${invRes.exactLaTeX}\$!';
+        } else {
+          undoPowerTip =
+          '• Reduce the result to its simplest fraction or mixed number to get \$$vX = ${invRes.exactLaTeX}\$.';
+        }
+
         followUpWorkings.addAll([
           '',
-          '\\textbf{Reverse Query: Find } $vX \\textbf{ when } $vY = ${y2.toLaTeX()}',
+          '\\textbf{Step $nextStepNum (Reverse Query): Find } $vX \\textbf{ when } $vY = $y2Disp',
           ...q2Lines,
         ]);
-        followUpSteps.add(DirectVarStep(
-          title: 'Step ${followUpSteps.isEmpty ? 4 : 5} (Reverse): Find \$$vX\$ When \$$vY = ${y2.toLaTeX()}\$',
-          description:
-          '• Substitute \$$vY = ${y2.toLaTeX()}\$, divide by \$k = $kLaTeX\$ to isolate \$${meta.xExprLaTeX} = ${xPowTarget.toLaTeX()}\$, and solve for \$$vX\$.',
-          mathLinesLaTeX: q2Lines,
-        ));
-        finalAnswers['$vX when $vY = ${y2.toLaTeX()}'] =
-        '\\mathbf{${invRes.exactLaTeX}}';
+        followUpSteps.add(
+          DirectVarStep(
+            title: 'Step $nextStepNum (Reverse): Find \$$vX\$ When \$$vY = $y2Disp\$',
+            description:
+            '• **Goal:** Plug \$$vY = $y2Disp\$ into our equation and work backwards to uncover \$$vX\$.\n'
+                '${hasShift ? '• First evaluate the shifted LHS bracket: \$$y2Disp $shiftSign $shiftAbs = $lhs2Disp\$.\n' : ''}'
+                '$kDivExplanation'
+                '$undoPowerTip',
+            mathLinesLaTeX: q2Lines,
+          ),
+        );
+        finalAnswers['$vX when $vY = $y2Disp'] = '\\mathbf{${invRes.exactLaTeX}}';
       }
 
       return DirectVarResult(
@@ -445,31 +639,47 @@ class DirectVariationLogic {
           '\\textbf{Step 1: Translate the Proportionality Statement into an Equation}',
           '$propStatementLaTeX \\implies \\mathbf{$kEqGeneralLaTeX} \\quad (k \\text{ is the constant of proportionality})',
           '',
-          '\\textbf{Step 2: Substitute Given Pair } ($vY = ${y1.toLaTeX()}, \\; $vX = ${x1.toLaTeX()}) \\textbf{ to Find } k',
-          ...step2Lines,
+          '\\textbf{Step 2: Substitute Given Pair } ($vY = $y1Disp, \\; $vX = $x1Disp)',
+          ...subPairLines,
           '',
-          '\\textbf{Step 3: Write the Law (Formula) Connecting } $vY \\textbf{ and } $vX',
+          '\\textbf{Step 3: Divide Both Sides by } $x1PowDisp \\textbf{ to Find Constant } k',
+          ...solveKLines,
+          '',
+          '\\textbf{Step 4: Write the Law (Formula) Connecting } $vY \\textbf{ and } $vX',
           '\\therefore \\; \\mathbf{$lawLaTeX}',
           ...followUpWorkings,
         ],
         steps: [
           DirectVarStep(
-            title: 'Step 1: Introduce the Constant of Proportionality (\$k\$)',
+            title: 'Step 1: Translate the Variation Statement Into an Equation (Introduce \$k\$)',
             description:
-            '• Replace the proportionality symbol \$\\propto\$ with \$= k\\cdot\$ so \$$propStatementLaTeX\$ becomes \$$kEqGeneralLaTeX\$.',
+            '• **What does Direct Variation mean?** When \$$vX\$ grows, ${hasShift ? 'the shifted quantity \$$lhsSymbolLaTeX\$' : '\$$vY\$'} grows along with it by the exact same fixed multiplier!\n'
+                '• Replace the proportionality symbol **\$\\propto\$** with **\$= k \\cdot\$** (where **\$k\$** is a fixed number called the **constant of proportionality**).${hasShift ? '\n• **Watch Out!** Keep brackets around \$$lhsSymbolLaTeX\$ so it stays grouped together as one block.' : ''}',
             mathLinesLaTeX: [propStatementLaTeX, kEqGeneralLaTeX],
           ),
           DirectVarStep(
-            title: 'Step 2: Substitute \$$vY = ${y1.toLaTeX()}\$ & \$$vX = ${x1.toLaTeX()}\$ to Solve for \$k\$',
+            title: 'Step 2: Plug In the Given Pair (\$$vY = $y1Disp\$, \$$vX = $x1Disp\$)',
             description:
-            '• Evaluate the ${meta.xNamePlain} first (\$${x1PowDisp}\$), then divide both sides to find exact \$k = $kLaTeX\$.',
-            mathLinesLaTeX: step2Lines,
+            '• We use the known pair given in the question to discover the exact value of \$k\$.\n'
+                '• Replace \$$vY\$ with \$$y1Disp\$ and \$$vX\$ with \$$x1Disp\$.'
+                '${hasShift ? '\n• Evaluate the LHS bracket first: \$$y1Disp $shiftSign $shiftAbs = ${lhs1.toLaTeX()}\$.' : ''}'
+                '${powerKey != '1' ? '\n• **BODMAS First:** Evaluate the ${meta.xNamePlain} before dividing: \$$x1SubExpr = $x1PowDisp\$.' : ''}',
+            mathLinesLaTeX: subPairLines,
           ),
           DirectVarStep(
-            title: 'Step 3: State the Connecting Formula (Relationship)',
+            title: 'Step 3: Isolate the Constant \$k\$ Using the Balance Scale Rule',
             description:
-            '• Substitute \$k = $kLaTeX\$ back into \$$kEqGeneralLaTeX\$ to obtain the connecting law.',
-            mathLinesLaTeX: ['\\therefore \\; \\mathbf{$lawLaTeX}'],
+            '• Right now, \$k\$ is being **multiplied** by \$$x1PowDisp\$.\n'
+                '• **Balance Scale Rule:** Divide **BOTH** sides by \$$x1PowDisp\$ so \$$x1PowDisp\$ cancels out on the RHS, leaving \$k\$ completely alone!'
+                '${!kExact.isInt ? '\n• Reduce the fraction to its lowest terms (exact fractions like \$$kLaTeX\$ avoid rounding errors in later steps!).' : ''}',
+            mathLinesLaTeX: solveKLines,
+          ),
+          DirectVarStep(
+            title: 'Step 4: Write the Connecting Formula (Relationship Between \$$vY\$ and \$$vX\$)',
+            description:
+            '• Now that we know \$k = $kLaTeX\$, substitute it back into \$$kEqGeneralLaTeX\$.'
+                '${hasShift ? '\n• Finally, ${shiftC.isNeg ? 'add' : 'subtract'} \$$shiftAbs\$ on **BOTH** sides so \$$vY\$ stands completely alone on the LHS!' : '\n• This formula works for **every** pair of values of \$$vY\$ and \$$vX\$!'}',
+            mathLinesLaTeX: stateLawLines,
           ),
           ...followUpSteps,
         ],
@@ -484,13 +694,13 @@ class DirectVariationLogic {
           x2: plottedX2,
           y2: plottedY2,
           headerLaTeX: '\\text{Direct Variation Graph: } $shortLawLaTeX',
-          subHeaderLaTeX: shiftC.num == 0 && powerKey == '1'
+          subHeaderLaTeX: !hasShift && powerKey == '1'
               ? '\\text{Linear direct variation passes straight through the origin } (0, 0)!'
               : '\\text{Constant of proportionality } k = \\mathbf{$kLaTeX}',
           card1Title: 'Constant (k)',
           card1LaTeX: '\\mathbf{$kLaTeX}',
           card2Title: 'Given Point',
-          card2LaTeX: '(${x1.toLaTeX()}, \\; ${y1.toLaTeX()})',
+          card2LaTeX: '($x1Disp, \\; $y1Disp)',
           card3Title: 'Law',
           card3LaTeX: '\\mathbf{$shortLawLaTeX}',
           bottomSummaryLaTeX: '\\therefore \\; \\mathbf{$shortLawLaTeX}',

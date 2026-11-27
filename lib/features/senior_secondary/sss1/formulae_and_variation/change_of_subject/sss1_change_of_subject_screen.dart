@@ -6,17 +6,18 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../../core/widgets/math_input_kit.dart';
-import 'change_of_subject_logic.dart';
-import 'change_of_subject_models.dart';
+import 'sss1_change_of_subject_logic.dart';
+import 'sss1_change_of_subject_models.dart';
 
-class ChangeOfSubjectScreen extends StatefulWidget {
-  const ChangeOfSubjectScreen({super.key});
+class Sss1ChangeOfSubjectScreen extends StatefulWidget {
+  const Sss1ChangeOfSubjectScreen({super.key});
 
   @override
-  State<ChangeOfSubjectScreen> createState() => _ChangeOfSubjectScreenState();
+  State<Sss1ChangeOfSubjectScreen> createState() =>
+      _Sss1ChangeOfSubjectScreenState();
 }
 
-class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
+class _Sss1ChangeOfSubjectScreenState extends State<Sss1ChangeOfSubjectScreen> {
   int _inputMode = 1; // 0: AI Vision, 1: Visual Formula Builder
   int _builderTab = 0; // 0: Visual Shape Builder (Templates 0–4), 1: Word Problems + Substitution
 
@@ -56,7 +57,7 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
 
   TextEditingController? _activeSlotController;
 
-  ChangeOfSubjectResult? _result;
+  Sss1ChangeOfSubjectResult? _result;
   final TransformationController _canvasTransformController =
   TransformationController();
 
@@ -96,7 +97,7 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
     _wpBox4.clear();
   }
 
-  void _applyPreset(ChangeOfSubjectPreset p) {
+  void _applyPreset(Sss1ChangeOfSubjectPreset p) {
     setState(() {
       _presetOverrideKey = '';
       _presetOverrideEq = '';
@@ -252,7 +253,8 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-              'Please enter a change-of-subject question or upload an image.'),
+            'Please enter a change-of-subject question or upload an image.',
+          ),
         ),
       );
       return;
@@ -297,7 +299,7 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
       final String subs = (jsonMap['subValues'] ?? '').toString();
 
       setState(() {
-        _result = ChangeOfSubjectLogic.solve(
+        _result = Sss1ChangeOfSubjectLogic.solve(
           mode: m,
           formulaKey: fk,
           targetSubject: tgt,
@@ -310,7 +312,8 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-                'AI extraction failed. Please tap a Visual Shape Card or preset in the Visual Builder.'),
+              'AI extraction failed. Please tap a Visual Shape Card or preset in the Visual Builder.',
+            ),
           ),
         );
       }
@@ -342,21 +345,21 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
     FocusScope.of(context).unfocus();
     setState(() {
       if (_builderTab == 1) {
-        _result = ChangeOfSubjectLogic.solve(
+        _result = Sss1ChangeOfSubjectLogic.solve(
           mode: 3,
           formulaKey: _selectedWpKey,
           targetSubject: _selectedTarget.isEmpty ? 'r' : _selectedTarget,
           subValues: _assembleWordProblemSubValues(),
         );
       } else if (_presetOverrideKey.isNotEmpty) {
-        _result = ChangeOfSubjectLogic.solve(
+        _result = Sss1ChangeOfSubjectLogic.solve(
           mode: 0,
           formulaKey: _presetOverrideKey,
           targetSubject: _selectedTarget,
           customEquation: _presetOverrideEq,
         );
       } else {
-        _result = ChangeOfSubjectLogic.solveVisualTemplate(
+        _result = Sss1ChangeOfSubjectLogic.solveVisualTemplate(
           templateId: _templateId,
           targetSubject: _selectedTarget,
           slotL: _slotL.text,
@@ -435,61 +438,106 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
     );
   }
 
+  /// Renders rich pedagogical text supporting inline LaTeX (`$...$`),
+  /// bold callouts (`**...**`), and italic emphasis (`*...*`), including
+  /// inline LaTeX nested inside bold or italic spans.
   Widget _buildRichMathText(
       String text, {
         required TextStyle style,
         TextStyle? mathStyle,
       }) {
-    final RegExp inlineMathReg = RegExp(r'\$([^$]+)\$');
-    final Iterable<RegExpMatch> matches = inlineMathReg.allMatches(text);
-    if (matches.isEmpty) return Text(text, style: style);
+    final List<InlineSpan> spans = _parseInlineSpans(
+      text,
+      style: style,
+      mathStyle: mathStyle,
+    );
+    if (spans.length == 1 && spans.first is TextSpan) {
+      return Text(text, style: style);
+    }
+    return Text.rich(TextSpan(children: spans));
+  }
+
+  List<InlineSpan> _parseInlineSpans(
+      String text, {
+        required TextStyle style,
+        TextStyle? mathStyle,
+      }) {
+    final RegExp tokenReg = RegExp(
+      r'(\$[^$]+\$|\*\*[\s\S]+?\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*)',
+    );
+    final Iterable<RegExpMatch> matches = tokenReg.allMatches(text);
+    if (matches.isEmpty) {
+      return [TextSpan(text: text, style: style)];
+    }
 
     final List<InlineSpan> spans = [];
     int lastEnd = 0;
     for (final RegExpMatch m in matches) {
       if (m.start > lastEnd) {
         spans.add(
-            TextSpan(text: text.substring(lastEnd, m.start), style: style));
+          TextSpan(text: text.substring(lastEnd, m.start), style: style),
+        );
       }
-      final String latexExpr = (m.group(1) ?? '').trim();
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.0),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Math.tex(
-                latexExpr,
-                textStyle: mathStyle ??
-                    style.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.deepPurple,
-                    ),
-                onErrorFallback: (FlutterMathException e) => Text(
+      final String token = m.group(0)!;
+      if (token.startsWith(r'$') && token.endsWith(r'$')) {
+        final String latexExpr = token.substring(1, token.length - 1).trim();
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Math.tex(
                   latexExpr,
-                  style: mathStyle ??
+                  textStyle: mathStyle ??
                       style.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Colors.deepPurple,
                       ),
+                  onErrorFallback: (FlutterMathException e) => Text(
+                    latexExpr,
+                    style: mathStyle ??
+                        style.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.deepPurple,
+                        ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
+      } else if (token.startsWith('**') && token.endsWith('**')) {
+        final String inner = token.substring(2, token.length - 2);
+        spans.addAll(
+          _parseInlineSpans(
+            inner,
+            style: style.copyWith(fontWeight: FontWeight.bold),
+            mathStyle: mathStyle,
+          ),
+        );
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        final String inner = token.substring(1, token.length - 1);
+        spans.addAll(
+          _parseInlineSpans(
+            inner,
+            style: style.copyWith(fontStyle: FontStyle.italic),
+            mathStyle: mathStyle,
+          ),
+        );
+      }
       lastEnd = m.end;
     }
     if (lastEnd < text.length) {
       spans.add(TextSpan(text: text.substring(lastEnd), style: style));
     }
-    return Text.rich(TextSpan(children: spans));
+    return spans;
   }
 
   Widget _buildPresetsBar() {
-    const presets = ChangeOfSubjectLogic.examPresets;
+    const presets = Sss1ChangeOfSubjectLogic.examPresets;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -502,8 +550,11 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8.0),
                 child: ActionChip(
-                  avatar: const Icon(Icons.swap_horiz_rounded,
-                      size: 16, color: Colors.deepPurple),
+                  avatar: const Icon(
+                    Icons.swap_horiz_rounded,
+                    size: 16,
+                    color: Colors.deepPurple,
+                  ),
                   label: Text(
                     p.chipLabel,
                     style: const TextStyle(
@@ -527,11 +578,31 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
   /// Kid-Friendly Visual Shape Selector showing REAL `Math.tex` textbook shapes!
   Widget _buildShapeCardPicker() {
     const List<({int id, String title, String shapeLaTeX})> shapes = [
-      (id: 4, title: 'Square Root\nFraction', shapeLaTeX: '\\square = \\sqrt{\\frac{\\square \\pm \\square}{\\square}}'),
-      (id: 0, title: 'Linear\nFormula', shapeLaTeX: '\\square = \\square \\pm \\square\\square'),
-      (id: 1, title: 'Fraction\n+ Term', shapeLaTeX: '\\square = \\frac{\\square}{\\square} \\pm \\square'),
-      (id: 2, title: 'Repeated\nFraction', shapeLaTeX: '\\square = \\frac{\\square \\pm \\square}{\\square \\pm \\square}'),
-      (id: 3, title: 'Reciprocal\n(1/u = …)', shapeLaTeX: '\\frac{1}{\\square} = \\frac{1}{\\square} \\pm \\frac{1}{\\square}'),
+      (
+      id: 4,
+      title: 'Square Root\nFraction',
+      shapeLaTeX: '\\square = \\sqrt{\\frac{\\square \\pm \\square}{\\square}}',
+      ),
+      (
+      id: 0,
+      title: 'Linear\nFormula',
+      shapeLaTeX: '\\square = \\square \\pm \\square\\square',
+      ),
+      (
+      id: 1,
+      title: 'Fraction\n+ Term',
+      shapeLaTeX: '\\square = \\frac{\\square}{\\square} \\pm \\square',
+      ),
+      (
+      id: 2,
+      title: 'Repeated\nFraction',
+      shapeLaTeX: '\\square = \\frac{\\square \\pm \\square}{\\square \\pm \\square}',
+      ),
+      (
+      id: 3,
+      title: 'Reciprocal\n(1/u = …)',
+      shapeLaTeX: '\\frac{1}{\\square} = \\frac{1}{\\square} \\pm \\frac{1}{\\square}',
+      ),
     ];
 
     return Column(
@@ -543,7 +614,8 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: shapes.map((sh) {
-              final bool sel = _templateId == sh.id && _presetOverrideKey.isEmpty;
+              final bool sel =
+                  _templateId == sh.id && _presetOverrideKey.isEmpty;
               return Padding(
                 padding: const EdgeInsets.only(right: 8.0),
                 child: InkWell(
@@ -557,7 +629,9 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
                   child: Container(
                     width: 128,
                     padding: const EdgeInsets.symmetric(
-                        vertical: 10, horizontal: 8),
+                      vertical: 10,
+                      horizontal: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: sel ? Colors.deepPurple : Colors.white,
                       borderRadius: BorderRadius.circular(12),
@@ -577,7 +651,9 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: sel ? Colors.white : Colors.deepPurple.shade800,
+                            color: sel
+                                ? Colors.white
+                                : Colors.deepPurple.shade800,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -588,7 +664,19 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
                             textStyle: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.bold,
-                              color: sel ? Colors.amberAccent : Colors.deepPurple,
+                              color: sel
+                                  ? Colors.amberAccent
+                                  : Colors.deepPurple,
+                            ),
+                            onErrorFallback: (_) => Text(
+                              sh.title.replaceAll('\n', ' '),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: sel
+                                    ? Colors.amberAccent
+                                    : Colors.deepPurple,
+                              ),
                             ),
                           ),
                         ),
@@ -605,13 +693,20 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
   }
 
   /// Renders the visual, textbook-shaped input boxes for the chosen formula template!
+  /// Uses uniform borders with ClipRRect/BorderRadius (preventing Flutter paint errors)
+  /// and responsive full-width fraction cards so numerator and denominator slots are always visible.
   Widget _buildVisualSlotsEditor() {
     void onSlotChanged() => setState(() {
       _presetOverrideKey = '';
       _presetOverrideEq = '';
     });
 
-    Widget slotField(TextEditingController ctrl, String hint, {double? w, String? lbl}) {
+    Widget slotField(
+        TextEditingController ctrl,
+        String hint, {
+          double? w,
+          String? lbl,
+        }) {
       return MathSlotBox(
         controller: ctrl,
         hint: hint,
@@ -625,85 +720,145 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
     Widget shapeBody;
     if (_templateId == 0) {
       // Linear: [L] = [A] (±) [B] × [C]
-      shapeBody = SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            slotField(_slotL, 'v', w: 54, lbl: 'Left'),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: Text('=', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            ),
-            slotField(_slotA, 'u', w: 60, lbl: 'Term 1'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: SignTogglePill(
+      shapeBody = Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: slotField(_slotL, 'v', lbl: 'Left')),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '=',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Expanded(child: slotField(_slotA, 'u', lbl: 'Term 1')),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              SignTogglePill(
                 currentSign: _sign1,
                 onToggle: (s) => setState(() => _sign1 = s),
               ),
-            ),
-            slotField(_slotB, 'a', w: 58, lbl: 'Factor 1'),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Text('×', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.deepPurple)),
-            ),
-            slotField(_slotC, 't', w: 58, lbl: 'Factor 2'),
-          ],
-        ),
+              const SizedBox(width: 8),
+              Expanded(child: slotField(_slotB, 'a', lbl: 'Factor 1')),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  '×',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.deepPurple,
+                  ),
+                ),
+              ),
+              Expanded(child: slotField(_slotC, 't (Opt)', lbl: 'Factor 2')),
+            ],
+          ),
+        ],
       );
     } else if (_templateId == 1) {
       // Fraction + Term: [L] = [Top]/[Bot] (±) [Term]
-      shapeBody = SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            slotField(_slotL, 't', w: 54, lbl: 'Left'),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: Text('=', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            ),
-            Column(
-              children: [
-                slotField(_slotA, '3P', w: 86, lbl: 'Top'),
-                Container(
-                  width: 92,
-                  height: 2.5,
-                  margin: const EdgeInsets.symmetric(vertical: 5),
-                  color: Colors.deepPurple,
+      shapeBody = Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              slotField(_slotL, 't', w: 66, lbl: 'Left'),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '=',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
-                slotField(_slotB, 'r', w: 86, lbl: 'Bottom'),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: SignTogglePill(
+              ),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: Colors.deepPurple.shade200,
+                      width: 1.4,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      slotField(_slotA, '3P', lbl: 'Numerator (Top)'),
+                      Container(
+                        width: double.infinity,
+                        height: 2.5,
+                        margin: const EdgeInsets.symmetric(vertical: 8),
+                        color: Colors.deepPurple,
+                      ),
+                      slotField(_slotB, 'r', lbl: 'Denominator (Bottom)'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              SignTogglePill(
                 currentSign: _sign1,
                 onToggle: (s) => setState(() => _sign1 = s),
               ),
-            ),
-            slotField(_slotC, 'S (Opt.)', w: 76, lbl: 'Extra'),
-          ],
-        ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: slotField(
+                  _slotC,
+                  'S (Optional)',
+                  lbl: 'Extra Term Outside Fraction',
+                ),
+              ),
+            ],
+          ),
+        ],
       );
     } else if (_templateId == 2) {
       // Repeated Fraction: [L] = ([Top1] ± [Top2]) / ([Bot1] ± [Bot2])
-      shapeBody = SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            slotField(_slotL, 'r', w: 54, lbl: 'Left'),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: Text('=', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+      shapeBody = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              slotField(_slotL, 'r', w: 84, lbl: 'Left'),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  '=   Fraction:',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.deepPurple,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: Colors.deepPurple.shade200,
+                width: 1.4,
+              ),
             ),
-            Column(
+            child: Column(
               children: [
                 Row(
                   children: [
-                    slotField(_slotA, 's', w: 72, lbl: 'Top 1'),
+                    Expanded(child: slotField(_slotA, 's', lbl: 'Top 1')),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: SignTogglePill(
@@ -711,18 +866,20 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
                         onToggle: (s) => setState(() => _sign1 = s),
                       ),
                     ),
-                    slotField(_slotB, 't (Opt.)', w: 72, lbl: 'Top 2'),
+                    Expanded(
+                      child: slotField(_slotB, 't (Opt)', lbl: 'Top 2 (Opt)'),
+                    ),
                   ],
                 ),
                 Container(
-                  width: 192,
+                  width: double.infinity,
                   height: 2.5,
-                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 10),
                   color: Colors.deepPurple,
                 ),
                 Row(
                   children: [
-                    slotField(_slotC, 'st', w: 72, lbl: 'Bot 1'),
+                    Expanded(child: slotField(_slotC, 'st', lbl: 'Bottom 1')),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: SignTogglePill(
@@ -730,124 +887,224 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
                         onToggle: (s) => setState(() => _sign2 = s),
                       ),
                     ),
-                    slotField(_slotD, 'Opt.', w: 72, lbl: 'Bot 2'),
+                    Expanded(
+                      child: slotField(
+                        _slotD,
+                        'Opt.',
+                        lbl: 'Bottom 2 (Opt)',
+                      ),
+                    ),
                   ],
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       );
     } else if (_templateId == 3) {
       // Reciprocal: 1/[L] = 1/[A] (±) 1/[B]
-      Widget recipBox(TextEditingController ctrl, String hint) => Column(
-        children: [
-          const Text('1',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          Container(
-            width: 60,
-            height: 2.2,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            color: Colors.deepPurple,
-          ),
-          slotField(ctrl, hint, w: 62),
-        ],
-      );
+      Widget recipBox(TextEditingController ctrl, String hint, String lbl) =>
+          Column(
+            children: [
+              const Text(
+                '1',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              Container(
+                width: 68,
+                height: 2.2,
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                color: Colors.deepPurple,
+              ),
+              slotField(ctrl, hint, w: 72, lbl: lbl),
+            ],
+          );
       shapeBody = Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          recipBox(_slotL, 'u'),
+          recipBox(_slotL, 'u', 'Left'),
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10),
-            child: Text('=', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              '=',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
           ),
-          recipBox(_slotA, 'f'),
+          recipBox(_slotA, 'f', 'Term 1'),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: SignTogglePill(
               currentSign: _sign1,
               onToggle: (s) => setState(() => _sign1 = s),
             ),
           ),
-          recipBox(_slotB, 'v'),
+          recipBox(_slotB, 'v', 'Term 2'),
         ],
       );
     } else {
-      // TEMPLATE 4: Square Root of a Fraction! [L] = [K] √( ([Top1] ± [Top2]) / ([Bot1] ± [Bot2]) )
-      shapeBody = SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            slotField(_slotL, 'x', w: 54, lbl: 'Left'),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6),
-              child: Text('=', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            ),
-            slotField(_slotK, '1 / 2π', w: 62, lbl: 'Out (Opt)'),
-            const Padding(
-              padding: EdgeInsets.only(left: 6, right: 2),
-              child: Text(
-                '√',
-                style: TextStyle(
-                  fontSize: 46,
-                  fontWeight: FontWeight.w300,
-                  color: Colors.deepPurple,
+      // TEMPLATE 4: Square Root of a Fraction!
+      // [L] = [K] · √( ([Top1] ± [Top2]) / ([Bot1] ± [Bot2]) )
+      // NOTE: Uses uniform Border.all + ClipRRect (NEVER non-uniform Border + BorderRadius!)
+      // so both Numerator (Top) and Denominator (Bottom) paint cleanly and fit on all screens.
+      shapeBody = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Expanded(
+                flex: 2,
+                child: slotField(_slotL, 'x', lbl: 'Left Side'),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '=',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border(
-                  top: const BorderSide(color: Colors.deepPurple, width: 3.0),
-                  left: BorderSide(color: Colors.deepPurple.shade200, width: 1.2),
-                  right: BorderSide(color: Colors.deepPurple.shade200, width: 1.2),
-                  bottom: BorderSide(color: Colors.deepPurple.shade200, width: 1.2),
+              Expanded(
+                flex: 3,
+                child: slotField(
+                  _slotK,
+                  '1 or 2π',
+                  lbl: 'Outside √ (Opt)',
                 ),
               ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      slotField(_slotA, 'n²', w: 70, lbl: 'Top 1'),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: SignTogglePill(
-                          currentSign: _sign1,
-                          onToggle: (s) => setState(() => _sign1 = s),
-                        ),
-                      ),
-                      slotField(_slotB, 'm² (Opt)', w: 74, lbl: 'Top 2'),
-                    ],
-                  ),
-                  Container(
-                    width: 186,
-                    height: 2.5,
-                    margin: const EdgeInsets.symmetric(vertical: 6),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 10, right: 4),
+                child: Text(
+                  '√',
+                  style: TextStyle(
+                    fontSize: 44,
+                    height: 1.0,
+                    fontWeight: FontWeight.w400,
                     color: Colors.deepPurple,
                   ),
-                  Row(
-                    children: [
-                      slotField(_slotC, 'm', w: 70, lbl: 'Bot 1'),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: SignTogglePill(
-                          currentSign: _sign2,
-                          onToggle: (s) => setState(() => _sign2 = s),
-                        ),
-                      ),
-                      slotField(_slotD, 'Opt.', w: 74, lbl: 'Bot 2'),
-                    ],
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
-        ),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.deepPurple.shade200,
+                        width: 1.4,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Radical vinculum (top bar of √) rendered safely as a bar widget
+                        Container(
+                          height: 3.5,
+                          color: Colors.deepPurple,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Numerator (Top inside √):',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.deepPurple.shade700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: slotField(
+                                      _slotA,
+                                      'n²',
+                                      lbl: 'Top 1',
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    child: SignTogglePill(
+                                      currentSign: _sign1,
+                                      onToggle: (s) =>
+                                          setState(() => _sign1 = s),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: slotField(
+                                      _slotB,
+                                      'm²',
+                                      lbl: 'Top 2 (Opt)',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Container(
+                                width: double.infinity,
+                                height: 2.5,
+                                margin: const EdgeInsets.symmetric(vertical: 10),
+                                color: Colors.deepPurple,
+                              ),
+                              Text(
+                                'Denominator (Bottom inside √):',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.deepPurple.shade700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: slotField(
+                                      _slotC,
+                                      'm',
+                                      lbl: 'Bottom 1',
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    child: SignTogglePill(
+                                      currentSign: _sign2,
+                                      onToggle: (s) =>
+                                          setState(() => _sign2 = s),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: slotField(
+                                      _slotD,
+                                      'Opt.',
+                                      lbl: 'Bottom 2 (Opt)',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       );
     }
 
@@ -865,12 +1122,14 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
         children: [
           LiveMathPreviewBanner(
             latex: _buildLivePreviewLaTeX(),
-            helperNote: 'Tap any box below and use the ² / π buttons to fill your formula!',
+            helperNote: _presetOverrideKey.isNotEmpty
+                ? 'Loaded WAEC archetype — tap any Shape Card above to build your own custom formula!'
+                : 'Tap any box below and use the ² / π buttons to fill your formula!',
           ),
           const SizedBox(height: 12),
           _buildSectionTitle("2. Fill in the Formula Boxes:"),
           const SizedBox(height: 10),
-          Center(child: shapeBody),
+          shapeBody,
           const SizedBox(height: 12),
           MathSymbolToolbar(
             activeController: _activeSlotController ?? _slotA,
@@ -893,7 +1152,11 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
           if (detectedVars.isEmpty)
             Text(
               'Fill in letters above (e.g. x, n, m) and they will appear here as tappable buttons!',
-              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Colors.grey.shade600,
+                fontStyle: FontStyle.italic,
+              ),
             )
           else
             Wrap(
@@ -914,7 +1177,9 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
                   selectedColor: Colors.green.shade700,
                   backgroundColor: Colors.white,
                   side: BorderSide(
-                    color: sel ? Colors.green.shade700 : Colors.deepPurple.shade300,
+                    color: sel
+                        ? Colors.green.shade700
+                        : Colors.deepPurple.shade300,
                     width: 1.6,
                   ),
                   showCheckmark: true,
@@ -966,10 +1231,15 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
               ),
             ),
             items: wpTemplates
-                .map((e) => DropdownMenuItem(
-              value: e['k'],
-              child: Text(e['l']!, style: const TextStyle(fontSize: 12.5)),
-            ))
+                .map(
+                  (e) => DropdownMenuItem(
+                value: e['k'],
+                child: Text(
+                  e['l']!,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+            )
                 .toList(),
             onChanged: (v) {
               if (v != null) {
@@ -1156,13 +1426,19 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
               children: [
                 const Icon(Icons.check_circle, color: Colors.green),
                 const SizedBox(width: 8),
-                const Text("Image Attached",
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, color: Colors.green)),
+                const Text(
+                  "Image Attached",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green,
+                  ),
+                ),
                 TextButton(
                   onPressed: () => setState(() => _selectedImage = null),
-                  child:
-                  const Text("Remove", style: TextStyle(color: Colors.red)),
+                  child: const Text(
+                    "Remove",
+                    style: TextStyle(color: Colors.red),
+                  ),
                 ),
               ],
             ),
@@ -1176,14 +1452,16 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
               labelStyle: const TextStyle(color: Colors.deepPurple),
               hintText:
               "e.g. Make n the subject of x = square root of (n squared minus m squared) over m",
-              border:
-              OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 16),
           if (_isLoadingAI)
             const Center(
-                child: CircularProgressIndicator(color: Colors.deepPurple))
+              child: CircularProgressIndicator(color: Colors.deepPurple),
+            )
           else
             ElevatedButton.icon(
               onPressed: _solveWithAI,
@@ -1191,15 +1469,17 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
               label: const Text(
                 "Snap / Extract & Rearrange Formula",
                 style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white),
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 56),
                 backgroundColor: Colors.deepPurple,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
         ] else ...[
@@ -1264,15 +1544,17 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
             label: const Text(
               "Rearrange Formula Step-by-Step",
               style: TextStyle(
-                  fontSize: 17.0,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white),
+                fontSize: 17.0,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(double.infinity, 56),
               backgroundColor: Colors.deepPurple,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ],
@@ -1323,7 +1605,7 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
   }
 
   Widget _buildVisualizerArea(
-      ChangeOfSubjectCanvasData cd,
+      Sss1ChangeOfSubjectCanvasData cd,
       double canvasWidth,
       double canvasHeight,
       ) {
@@ -1453,14 +1735,17 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
           child: Text(
             _result!.errorMessage ?? "Invalid input.",
             style: const TextStyle(
-                color: Colors.red, fontWeight: FontWeight.bold, fontSize: 16),
+              color: Colors.red,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
       );
     }
 
-    final ChangeOfSubjectCanvasData cd = _result!.canvasData;
+    final Sss1ChangeOfSubjectCanvasData cd = _result!.canvasData;
     final double screenWidth = MediaQuery.of(context).size.width - 32;
     final double canvasWidth = math.max(screenWidth, 680.0);
     const double canvasHeight = 460.0;
@@ -1503,7 +1788,10 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
             borderRadius: BorderRadius.circular(12),
             boxShadow: const [
               BoxShadow(
-                  color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))
+                color: Colors.black12,
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
             ],
           ),
           child: ClipRRect(
@@ -1582,11 +1870,14 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
           color: Colors.deepPurple.shade50,
           elevation: 0.5,
           margin: EdgeInsets.zero,
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Padding(
-            padding:
-            const EdgeInsets.symmetric(vertical: 20.0, horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(
+              vertical: 20.0,
+              horizontal: 16.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1637,11 +1928,14 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
           return Card(
             margin: const EdgeInsets.symmetric(vertical: 6),
             elevation: 1,
-            shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: ListTile(
-              contentPadding:
-              const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 16,
+              ),
               leading: CircleAvatar(
                 backgroundColor: Colors.deepPurple.shade100,
                 foregroundColor: Colors.deepPurple,
@@ -1690,8 +1984,9 @@ class _ChangeOfSubjectScreenState extends State<ChangeOfSubjectScreen> {
                         children: [
                           for (final String mLine in mathLines)
                             Padding(
-                              padding:
-                              const EdgeInsets.symmetric(vertical: 5.0),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 5.0,
+                              ),
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Math.tex(

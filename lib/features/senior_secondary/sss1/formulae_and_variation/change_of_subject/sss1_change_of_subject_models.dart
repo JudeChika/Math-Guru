@@ -1,11 +1,11 @@
-/// Represents a single pedagogical step in the Change of Subject of Formulae solver.
+/// Represents a single pedagogical step in the SS1 Change of Subject of Formulae solver.
 /// Every element in [mathLinesLaTeX] is rendered on its own dedicated vertical line via Math.tex.
-class ChangeOfSubjectStep {
+class Sss1ChangeOfSubjectStep {
   final String title;
   final String description;
   final List<String> mathLinesLaTeX;
 
-  const ChangeOfSubjectStep({
+  const Sss1ChangeOfSubjectStep({
     required this.title,
     required this.description,
     required this.mathLinesLaTeX,
@@ -13,7 +13,7 @@ class ChangeOfSubjectStep {
 }
 
 /// Encapsulates visual data for the Interactive Reverse-BODMAS Transformation Pipeline Visualizer.
-class ChangeOfSubjectCanvasData {
+class Sss1ChangeOfSubjectCanvasData {
   final String headerLaTeX;
   final String subHeaderLaTeX;
 
@@ -27,7 +27,7 @@ class ChangeOfSubjectCanvasData {
   final String mainBoxLaTeX; // Step-by-Step Transformation Pipeline rendered via Math.tex
   final String bottomSummaryLaTeX;
 
-  const ChangeOfSubjectCanvasData({
+  const Sss1ChangeOfSubjectCanvasData({
     this.headerLaTeX = '',
     this.subHeaderLaTeX = '',
     this.card1Title = '',
@@ -42,7 +42,7 @@ class ChangeOfSubjectCanvasData {
 }
 
 /// Pre-configured practice & WAEC examination preset for instant one-tap loading.
-class ChangeOfSubjectPreset {
+class Sss1ChangeOfSubjectPreset {
   final String chipLabel;
   final int mode;
   // 0: Linear, Bracketed & Fractional Formulae (Single Occurrence)
@@ -54,7 +54,7 @@ class ChangeOfSubjectPreset {
   final String customEquation;
   final String subValues; // e.g. "V=898 1/3, h=70, pi=22/7"
 
-  const ChangeOfSubjectPreset({
+  const Sss1ChangeOfSubjectPreset({
     required this.chipLabel,
     required this.mode,
     this.formulaKey = '',
@@ -65,16 +65,16 @@ class ChangeOfSubjectPreset {
 }
 
 /// Holds the complete evaluated results, line-by-line workings, steps, and visualizer state.
-class ChangeOfSubjectResult {
+class Sss1ChangeOfSubjectResult {
   final int mode;
   final Map<String, String> finalAnswersLaTeX;
   final List<String> workingsLaTeX;
-  final List<ChangeOfSubjectStep> steps;
-  final ChangeOfSubjectCanvasData canvasData;
+  final List<Sss1ChangeOfSubjectStep> steps;
+  final Sss1ChangeOfSubjectCanvasData canvasData;
   final bool valid;
   final String? errorMessage;
 
-  const ChangeOfSubjectResult({
+  const Sss1ChangeOfSubjectResult({
     required this.mode,
     required this.finalAnswersLaTeX,
     required this.workingsLaTeX,
@@ -84,16 +84,16 @@ class ChangeOfSubjectResult {
     this.errorMessage,
   });
 
-  factory ChangeOfSubjectResult.error({
+  factory Sss1ChangeOfSubjectResult.error({
     required int mode,
     required String message,
   }) {
-    return ChangeOfSubjectResult(
+    return Sss1ChangeOfSubjectResult(
       mode: mode,
       finalAnswersLaTeX: const {},
       workingsLaTeX: const [],
       steps: const [],
-      canvasData: const ChangeOfSubjectCanvasData(),
+      canvasData: const Sss1ChangeOfSubjectCanvasData(),
       valid: false,
       errorMessage: message,
     );

@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import '../../../../../core/widgets/math_input_kit.dart';
 import 'partial_variation_models.dart';
 
-/// Exact Rational Number helper for partial variation simultaneous equations (mixed fractions & decimals supported).
+/// Exact Rational Number helper for partial variation simultaneous equations
+/// (mixed fractions & decimals supported with zero premature rounding).
 class _PartFrac {
   final int num;
   final int den;
@@ -30,9 +32,10 @@ class _PartFrac {
   }
 
   factory _PartFrac.parse(String raw) {
-    final String s = raw.trim().replaceAll('−', '-').replaceAll(',', '');
-    if (s.isEmpty) throw const FormatException('Empty numerical value.');
+    final String s = MathInputSanitizer.sanitize(raw).replaceAll(',', '').trim();
+    if (s.isEmpty) throw const FormatException('Please enter a valid number.');
 
+    // Mixed fraction e.g. "3 1/2"
     final RegExp mixedReg = RegExp(r'^([+-]?\d+)\s+(\d+)\s*/\s*(\d+)$');
     final Match? mm = mixedReg.firstMatch(s);
     if (mm != null) {
@@ -43,18 +46,20 @@ class _PartFrac {
       return _PartFrac.from(sign * (w.abs() * d + n), d);
     }
 
+    // Simple fraction e.g. "7/2"
     final RegExp fracReg = RegExp(r'^([+-]?\d+)\s*/\s*(\d+)$');
     final Match? fm = fracReg.firstMatch(s);
     if (fm != null) {
       return _PartFrac.from(int.parse(fm.group(1)!), int.parse(fm.group(2)!));
     }
 
+    // Decimal e.g. "302.5"
     if (s.contains('.')) {
       final bool neg = s.startsWith('-');
       final String clean = neg ? s.substring(1) : s;
       final List<String> p = clean.split('.');
       final int d = math.pow(10, p[1].length).toInt();
-      final int n = int.parse(p[0]) * d + int.parse(p[1]);
+      final int n = int.parse(p[0].isEmpty ? '0' : p[0]) * d + int.parse(p[1]);
       return _PartFrac.from(neg ? -n : n, d);
     }
 
@@ -75,6 +80,7 @@ class _PartFrac {
   bool get isInt => den == 1;
   bool get isNeg => num < 0;
   bool get isZero => num == 0;
+  bool get isMixed => den != 1 && num.abs() > den;
   _PartFrac abs() => _PartFrac(num.abs(), den);
 
   String toLaTeX() {
@@ -93,6 +99,26 @@ class _PartFrac {
     final int r = an % den;
     if (r == 0) return '$sign$w';
     return '$sign$w\\frac{$r}{$den}';
+  }
+
+  /// Reciprocal as LaTeX (used to show "Keep, Change, Flip" clearly).
+  String reciprocalLaTeX() {
+    if (num == 0) throw const FormatException('Zero has no reciprocal.');
+    final String sign = num < 0 ? '-' : '';
+    final int an = num.abs();
+    if (an == 1) return '$sign$den';
+    return '$sign\\frac{$den}{$an}';
+  }
+
+  /// Shows the exact step-by-step conversion from mixed number to improper fraction.
+  String mixedToImproperStepsLaTeX() {
+    if (!isMixed) return toLaTeX();
+    final String sign = num < 0 ? '-' : '';
+    final int an = num.abs();
+    final int w = an ~/ den;
+    final int r = an % den;
+    final int prod = w * den;
+    return '$sign$w\\frac{$r}{$den} = $sign\\frac{($w \\times $den) + $r}{$den} = $sign\\frac{$prod + $r}{$den} = $sign\\frac{$an}{$den}';
   }
 }
 
@@ -264,11 +290,13 @@ class PartialVariationLogic {
         );
       }
       if (modelType == 2 && (x1.isZero || x2.isZero)) {
-        throw FormatException('$vX cannot be 0 in inverse partial variation (a + b/$vX).');
+        throw FormatException(
+          '$vX cannot be 0 in inverse partial variation (a + b/$vX).',
+        );
       }
       if (modelType == 3 && (x1.isZero || x2.isZero)) {
         throw FormatException(
-          'Both $vX values must be non-zero for y = a$vX + b$vX².',
+          'Both $vX values must be non-zero for $vY = a$vX + b$vX².',
         );
       }
 
@@ -302,24 +330,36 @@ class PartialVariationLogic {
 
       final String aStr = _fmtCoeff(aExact);
       final String bStr = _fmtCoeff(bExact);
-      final String aAbsStr = _fmtCoeff(aExact.abs());
       final String bAbsStr = _fmtCoeff(bExact.abs());
 
-      // General model formula string
+      // General model formula string & plain-English description
       String genModelLaTeX;
       String modelDescPlain;
+      String realLifeHint;
       if (modelType == 0) {
         genModelLaTeX = '$vY = a + b$vX';
-        modelDescPlain = 'partly constant (\$a\$) and partly varies directly as \$$vX\$ (\$b$vX\$)';
+        modelDescPlain =
+        'partly constant (**\$a\$**) and partly varies directly as \$$vX\$ (**\$b$vX\$**)';
+        realLifeHint =
+        'Think of a taxi fare or utility bill: a fixed base charge (**\$a\$**) PLUS a rate (**\$b\$**) multiplied by \$$vX\$!';
       } else if (modelType == 1) {
         genModelLaTeX = '$vY = a + b${vX}^2';
-        modelDescPlain = 'partly constant (\$a\$) and partly varies as the square of \$$vX\$ (\$b${vX}^2\$)';
+        modelDescPlain =
+        'partly constant (**\$a\$**) and partly varies as the square of \$$vX\$ (**\$b${vX}^2\$**)';
+        realLifeHint =
+        'One part stays fixed (**\$a\$**), while the second part grows with the **square** of \$$vX\$ (**\$b${vX}^2\$**).';
       } else if (modelType == 2) {
         genModelLaTeX = '$vY = a + \\frac{b}{$vX}';
-        modelDescPlain = 'partly constant (\$a\$) and partly varies inversely as \$$vX\$ (\$\\frac{b}{$vX}\$)';
+        modelDescPlain =
+        'partly constant (**\$a\$**) and partly varies inversely as \$$vX\$ (**\$\\frac{b}{$vX}\$**)';
+        realLifeHint =
+        'One part stays fixed per person/item (**\$a\$**), while a shared lump sum (**\$b\$**) is divided among \$$vX\$!';
       } else {
         genModelLaTeX = '$vY = a$vX + b${vX}^2';
-        modelDescPlain = 'partly varies directly as \$$vX\$ (\$a$vX\$) and partly as \$${vX}^2\$ (\$b${vX}^2\$)';
+        modelDescPlain =
+        'partly varies directly as \$$vX\$ (**\$a$vX\$**) and partly as \$${vX}^2\$ (**\$b${vX}^2\$**)';
+        realLifeHint =
+        'Both parts change with \$$vX\$ — the first grows linearly (**\$a$vX\$**) and the second grows with the square (**\$b${vX}^2\$**).';
       }
 
       // Solved Connecting Formula
@@ -327,27 +367,62 @@ class PartialVariationLogic {
       if (modelType == 0) {
         lawLaTeX = '$vY = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}$vX';
       } else if (modelType == 1) {
-        lawLaTeX = '$vY = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}${vX}^2';
+        lawLaTeX =
+        '$vY = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}${vX}^2';
       } else if (modelType == 2) {
-        lawLaTeX = '$vY = $aStr ${bExact.isNeg ? '-' : '+'} \\frac{$bAbsStr}{$vX}';
+        lawLaTeX =
+        '$vY = $aStr ${bExact.isNeg ? '-' : '+'} \\frac{$bAbsStr}{$vX}';
       } else {
-        lawLaTeX = '$vY = $aStr$vX ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}${vX}^2';
+        lawLaTeX =
+        '$vY = $aStr$vX ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}${vX}^2';
       }
 
-      // Build Equation (1) & Equation (2) and Explicit Elimination Workings (Zero Skipped Steps!)
+      // -----------------------------------------------------------------------
+      // STEP 2: EXPLICIT SUBSTITUTION OF BOTH CLUES TO FORM EQUATIONS (1) & (2)
+      // -----------------------------------------------------------------------
+      final String x1RawDisp = x1.isMixed ? x1.toMixedLaTeX() : x1.toLaTeX();
+      final String x2RawDisp = x2.isMixed ? x2.toMixedLaTeX() : x2.toLaTeX();
+      final String y1Disp = y1.isMixed ? y1.toMixedLaTeX() : y1.toLaTeX();
+      final String y2Disp = y2.isMixed ? y2.toMixedLaTeX() : y2.toLaTeX();
+
       final String eq1LaTeX = modelType == 2
           ? '${y1.toLaTeX()} = a + \\frac{b}{${x1.toLaTeX()}} \\qquad \\text{--- (1)}'
           : (modelType == 3
           ? '${y1.toLaTeX()} = ${c11.toLaTeX()}a + ${c12.toLaTeX()}b \\qquad \\text{--- (1)}'
-          : '${y1.toLaTeX()} = a + ${_fmtCoeff(c12)}b \\qquad \\text{--- (1)}');
+          : '${y1.toLaTeX()} = a + ${c12.toLaTeX()}b \\qquad \\text{--- (1)}');
       final String eq2LaTeX = modelType == 2
           ? '${y2.toLaTeX()} = a + \\frac{b}{${x2.toLaTeX()}} \\qquad \\text{--- (2)}'
           : (modelType == 3
           ? '${y2.toLaTeX()} = ${c21.toLaTeX()}a + ${c22.toLaTeX()}b \\qquad \\text{--- (2)}'
-          : '${y2.toLaTeX()} = a + ${_fmtCoeff(c22)}b \\qquad \\text{--- (2)}');
+          : '${y2.toLaTeX()} = a + ${c22.toLaTeX()}b \\qquad \\text{--- (2)}');
 
+      final List<String> formEqLines = [
+        if (x1.isMixed)
+          '\\text{Convert Clue 1 mixed number: } ${x1.mixedToImproperStepsLaTeX()}',
+        if (x2.isMixed)
+          '\\text{Convert Clue 2 mixed number: } ${x2.mixedToImproperStepsLaTeX()}',
+        if (modelType == 1) ...[
+          '\\text{Clue 1 } ($vX = ${x1.toLaTeX()}, \\; $vY = ${y1.toLaTeX()}): \\quad ${y1.toLaTeX()} = a + b(${x1.toLaTeX()})^2',
+          eq1LaTeX,
+          '\\text{Clue 2 } ($vX = ${x2.toLaTeX()}, \\; $vY = ${y2.toLaTeX()}): \\quad ${y2.toLaTeX()} = a + b(${x2.toLaTeX()})^2',
+          eq2LaTeX,
+        ] else if (modelType == 3) ...[
+          '\\text{Clue 1 } ($vX = ${x1.toLaTeX()}, \\; $vY = ${y1.toLaTeX()}): \\quad ${y1.toLaTeX()} = a(${x1.toLaTeX()}) + b(${x1.toLaTeX()})^2',
+          eq1LaTeX,
+          '\\text{Clue 2 } ($vX = ${x2.toLaTeX()}, \\; $vY = ${y2.toLaTeX()}): \\quad ${y2.toLaTeX()} = a(${x2.toLaTeX()}) + b(${x2.toLaTeX()})^2',
+          eq2LaTeX,
+        ] else ...[
+          eq1LaTeX,
+          eq2LaTeX,
+        ],
+      ];
+
+      // -----------------------------------------------------------------------
+      // STEP 3: ELIMINATE CONSTANT `a` TO SOLVE FOR CONSTANT `b`
+      // -----------------------------------------------------------------------
       final List<String> elimLinesLaTeX = [];
       String elimPlain = '';
+
       if (modelType == 3) {
         // Divide (1) by x1 and (2) by x2 to make coefficient of a equal to 1!
         final _PartFrac r1 = y1 / x1;
@@ -357,46 +432,70 @@ class PartialVariationLogic {
         elimLinesLaTeX.addAll([
           '\\text{Divide Eq. (1) by } ${x1.toLaTeX()}: \\quad ${_fmtCoeff(r1)} = a + ${x1.toLaTeX()}b \\qquad \\text{--- (3)}',
           '\\text{Divide Eq. (2) by } ${x2.toLaTeX()}: \\quad ${_fmtCoeff(r2)} = a + ${x2.toLaTeX()}b \\qquad \\text{--- (4)}',
-          '\\text{Subtract Eq. (3) from Eq. (4) to eliminate } a:',
+          '\\text{Now subtract Eq. (3) from Eq. (4) so } a - a = 0:',
           '(${_fmtCoeff(r2)} - ${_fmtCoeff(r1)}) = (a - a) + (${x2.toLaTeX()} - ${x1.toLaTeX()})b',
-          '${_fmtCoeff(diffR)} = ${_fmtCoeff(diffX)}b \\implies b = \\frac{${_fmtCoeff(diffR)}}{${_fmtCoeff(diffX)}} = \\mathbf{$bStr}',
+          '${_fmtCoeff(diffR)} = ${_fmtCoeff(diffX)}b',
+          if (!diffX.isInt)
+            'b = ${diffR.toLaTeX()} \\div ${diffX.toLaTeX()} = ${diffR.toLaTeX()} \\times ${diffX.reciprocalLaTeX()} = \\mathbf{$bStr}'
+          else
+            'b = \\frac{${_fmtCoeff(diffR)}}{${_fmtCoeff(diffX)}} = \\mathbf{$bStr}',
         ]);
         elimPlain =
-        '• Divide Eq. (1) by \$${x1.toLaTeX()}\$ and Eq. (2) by \$${x2.toLaTeX()}\$ so both have \$1a\$, then subtract to eliminate \$a\$ and find \$b = $bStr\$.';
+        '• **Why divide first?** Right now, Eq. (1) has \$${c11.toLaTeX()}a\$ and Eq. (2) has \$${c21.toLaTeX()}a\$, so subtracting directly will NOT cancel \$a\$.\n'
+            '• Divide every term in Eq. (1) by \$${x1.toLaTeX()}\$ and every term in Eq. (2) by \$${x2.toLaTeX()}\$ so **BOTH** equations have plain **\$1a\$**!\n'
+            '• Subtract Eq. (3) from Eq. (4): \$a - a = 0\$, leaving \$${_fmtCoeff(diffR)} = ${_fmtCoeff(diffX)}b\$. Divide by \$${_fmtCoeff(diffX)}\$ to find **\$b = $bStr\$**!';
       } else {
         // Direct subtraction: Eq (2) - Eq (1) eliminates constant a immediately!
         final _PartFrac diffY = y2 - y1;
         final _PartFrac diffC = c22 - c12;
+        final bool negDivNeg = diffY.isNeg && diffC.isNeg;
         elimLinesLaTeX.addAll([
-          '\\text{Subtract Equation (1) from Equation (2) to eliminate } a:',
+          '\\text{Subtract Equation (1) from Equation (2): } \\text{Eq. (2)} - \\text{Eq. (1)}',
           '(${y2.toLaTeX()} - ${y1.toLaTeX()}) = (a - a) + \\left(${c22.toLaTeX()} - ${c12.toLaTeX()}\\right)b',
           '${diffY.toLaTeX()} = ${diffC.toLaTeX()}b',
-          'b = \\frac{${diffY.toLaTeX()}}{${diffC.toLaTeX()}} = \\mathbf{$bStr}${!bExact.isInt ? ' \\; (${bExact.toLaTeX()})' : ''}',
+          if (!diffC.isInt)
+            'b = ${diffY.toLaTeX()} \\div \\left(${diffC.toLaTeX()}\\right) = ${diffY.toLaTeX()} \\times \\left(${diffC.reciprocalLaTeX()}\\right)'
+          else
+            'b = \\frac{${diffY.toLaTeX()}}{${diffC.toLaTeX()}}',
+          '\\therefore \\; b = \\mathbf{$bStr}${!bExact.isInt ? ' \\; (${bExact.toLaTeX()})' : ''}',
         ]);
         elimPlain =
-        '• Subtract Equation (1) from Equation (2): \$a - a = 0\$, leaving \$${diffY.toLaTeX()} = ${diffC.toLaTeX()}b\$. Divide both sides by \$${diffC.toLaTeX()}\$ to obtain \$b = $bStr\$.';
+        '• **Why subtract Equation (1) from Equation (2)?** Look! Both equations contain **\$+a\$**. Subtracting them makes **\$a - a = 0\$**, wiping out \$a\$ completely so only \$b\$ is left!\n'
+            '• Subtract left sides (\$${y2.toLaTeX()} - ${y1.toLaTeX()} = ${diffY.toLaTeX()}\$) and subtract the \$b\$-coefficients (\$${c22.toLaTeX()} - ${c12.toLaTeX()} = ${diffC.toLaTeX()}\$).\n'
+            '${!diffC.isInt ? '• **Keep, Change, Flip!** Divide \$${diffY.toLaTeX()}\$ by the fraction \$${diffC.toLaTeX()}\$ by multiplying by its reciprocal \$${diffC.reciprocalLaTeX()}\$' : '• **Balance Scale Rule:** Divide **BOTH** sides by \$${diffC.toLaTeX()}\$'}'
+            '${negDivNeg ? ' (remember: a **negative divided by a negative** gives a **positive**!)' : ''} to get **\$b = $bStr\$**!';
       }
 
-      // Back-substitution into Equation (1) + Independent Verification in Equation (2)!
+      // -----------------------------------------------------------------------
+      // STEP 4: BACK-SUBSTITUTE `b` TO FIND `a` & VERIFY IN EQUATION (2)
+      // -----------------------------------------------------------------------
       final _PartFrac bTerm1 = c12 * bExact;
+      final _PartFrac rhsMinusBTerm1 = y1 - bTerm1;
       final _PartFrac checkY2 = (c21 * aExact) + (c22 * bExact);
+
       final List<String> backSubLinesLaTeX = [
         '\\text{Substitute } b = $bStr \\text{ into Equation (1):}',
         if (modelType == 3) ...[
           '${y1.toLaTeX()} = ${c11.toLaTeX()}a + (${c12.toLaTeX()})($bStr)',
-          '${y1.toLaTeX()} = ${c11.toLaTeX()}a + ${_fmtCoeff(bTerm1)} \\implies ${c11.toLaTeX()}a = ${_fmtCoeff(y1 - bTerm1)}',
-          'a = \\frac{${_fmtCoeff(y1 - bTerm1)}}{${c11.toLaTeX()}} = \\mathbf{$aStr}',
+          '${y1.toLaTeX()} = ${c11.toLaTeX()}a ${bTerm1.isNeg ? '- ${_fmtCoeff(bTerm1.abs())}' : '+ ${_fmtCoeff(bTerm1)}'}',
+          '${c11.toLaTeX()}a = ${y1.toLaTeX()} ${bTerm1.isNeg ? '+ ${_fmtCoeff(bTerm1.abs())}' : '- ${_fmtCoeff(bTerm1)}'} = ${_fmtCoeff(rhsMinusBTerm1)}',
+          'a = \\frac{${_fmtCoeff(rhsMinusBTerm1)}}{${c11.toLaTeX()}} = \\mathbf{$aStr}',
         ] else ...[
-          '${y1.toLaTeX()} = a + (${c12.toLaTeX()})($bStr)',
+          if (modelType == 2)
+            '${y1.toLaTeX()} = a + \\frac{$bStr}{${x1.toLaTeX()}}'
+          else
+            '${y1.toLaTeX()} = a + (${c12.toLaTeX()})($bStr)',
           '${y1.toLaTeX()} = a ${bTerm1.isNeg ? '- ${_fmtCoeff(bTerm1.abs())}' : '+ ${_fmtCoeff(bTerm1)}'}',
           'a = ${y1.toLaTeX()} ${bTerm1.isNeg ? '+ ${_fmtCoeff(bTerm1.abs())}' : '- ${_fmtCoeff(bTerm1)}'} = \\mathbf{$aStr}',
         ],
-        '\\text{Verify in Equation (2): } (${c21.toLaTeX()})($aStr) + (${c22.toLaTeX()})($bStr) = \\mathbf{${_fmtCoeff(checkY2)}} = ${y2.toLaTeX()} \\quad \\checkmark',
+        '\\text{Quick Check in Eq. (2): } (${c21.toLaTeX()})($aStr) + (${c22.toLaTeX()})($bStr) = \\mathbf{${_fmtCoeff(checkY2)}} = ${y2.toLaTeX()} \\quad \\checkmark',
       ];
 
       final Map<String, String> finalAnswers = {
-        'Constant a': '\\mathbf{a = $aStr}${!aExact.isInt ? ' \\; (${aExact.toLaTeX()})' : ''}',
-        'Constant b': '\\mathbf{b = $bStr}${!bExact.isInt ? ' \\; (${bExact.toLaTeX()})' : ''}',
+        'Constant a':
+        '\\mathbf{a = $aStr}${!aExact.isInt ? ' \\; (${aExact.toLaTeX()})' : ''}',
+        'Constant b':
+        '\\mathbf{b = $bStr}${!bExact.isInt ? ' \\; (${bExact.toLaTeX()})' : ''}',
         'Connecting Law': '\\mathbf{$lawLaTeX}',
       };
 
@@ -404,42 +503,69 @@ class PartialVariationLogic {
       final List<PartialVarStep> followUpSteps = [];
       double? plottedX3;
       double? plottedY3;
+      int nextStepNum = 6;
 
-      // Optional Forward Query: Find y when x = x3
+      // -----------------------------------------------------------------------
+      // OPTIONAL FORWARD QUERY: Find y when x = x3
+      // -----------------------------------------------------------------------
       if (queryXRaw.trim().isNotEmpty) {
         final _PartFrac x3 = _PartFrac.parse(queryXRaw);
         if (modelType == 2 && x3.isZero) {
           throw FormatException('Query $vX cannot be 0 in $vY = a + b/$vX.');
         }
-        final _PartFrac y3Rat = (f1(x3) * aExact) + (f2(x3) * bExact);
+        final _PartFrac term1 = f1(x3) * aExact;
+        final _PartFrac term2 = f2(x3) * bExact;
+        final _PartFrac y3Rat = term1 + term2;
         final String y3Str = _fmtCoeff(y3Rat);
         plottedX3 = x3.toDouble;
         plottedY3 = y3Rat.toDouble;
 
+        final String x3Disp = x3.isMixed ? x3.toMixedLaTeX() : x3.toLaTeX();
+        final String subLine = modelType == 0
+            ? '$vY = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}(${x3.toLaTeX()})'
+            : (modelType == 1
+            ? '$vY = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}(${x3.toLaTeX()})^2'
+            : (modelType == 2
+            ? '$vY = $aStr ${bExact.isNeg ? '-' : '+'} \\frac{$bAbsStr}{${x3.toLaTeX()}}'
+            : '$vY = $aStr(${x3.toLaTeX()}) ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}(${x3.toLaTeX()})^2'));
+
         final List<String> q1Lines = [
-          '\\text{Substitute } $vX = ${x3.toLaTeX()} \\text{ into } $lawLaTeX:',
-          '$vY = (${f1(x3).toLaTeX()})($aStr) + (${f2(x3).toLaTeX()})($bStr)',
-          '$vY = ${_fmtCoeff(f1(x3) * aExact)} ${(f2(x3) * bExact).isNeg ? '- ${_fmtCoeff((f2(x3) * bExact).abs())}' : '+ ${_fmtCoeff(f2(x3) * bExact)}'} = \\mathbf{$y3Str}',
+          lawLaTeX,
+          subLine,
+          if (modelType == 1)
+            '$vY = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}(${f2(x3).toLaTeX()})'
+          else if (modelType == 3)
+            '$vY = $aStr(${x3.toLaTeX()}) ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}(${f2(x3).toLaTeX()})',
+          '$vY = ${_fmtCoeff(term1)} ${term2.isNeg ? '- ${_fmtCoeff(term2.abs())}' : '+ ${_fmtCoeff(term2)}'}',
+          '\\therefore \\; $vY = \\mathbf{$y3Str}',
         ];
         followUpWorkings.addAll([
           '',
-          '\\textbf{Forward Query: Find } $vY \\textbf{ when } $vX = ${x3.toLaTeX()}',
+          '\\textbf{Step $nextStepNum (Forward Query): Find } $vY \\textbf{ when } $vX = $x3Disp',
           ...q1Lines,
         ]);
-        followUpSteps.add(PartialVarStep(
-          title: 'Step 5 (Forward): Find \$$vY\$ When \$$vX = ${x3.toLaTeX()}\$',
-          description:
-          '• Substitute \$$vX = ${x3.toLaTeX()}\$ into our connecting formula \$$lawLaTeX\$ to obtain \$$vY = $y3Str\$.',
-          mathLinesLaTeX: q1Lines,
-        ));
-        finalAnswers['$vY when $vX = ${x3.toLaTeX()}'] = '\\mathbf{$y3Str}';
+        followUpSteps.add(
+          PartialVarStep(
+            title: 'Step $nextStepNum (Forward): Find \$$vY\$ When \$$vX = $x3Disp\$',
+            description:
+            '• **Goal:** Plug \$$vX = $x3Disp\$ directly into our verified law \$$lawLaTeX\$.\n'
+                '• **BODMAS First:** ${modelType == 1 || modelType == 3 ? 'Square \$$x3Disp\$ first (\$($x3Disp)^2 = ${f2(x3).toLaTeX()}\$), then multiply by \$b\$, and finally combine the two parts!' : (modelType == 2 ? 'Divide \$$bAbsStr\$ by \$$x3Disp\$ first to get \$${_fmtCoeff(term2.abs())}\$, then combine with \$a = $aStr\$!' : 'Multiply \$$bAbsStr \\times $x3Disp = ${_fmtCoeff(term2.abs())}\$ first, then combine with \$a = $aStr\$!')}',
+            mathLinesLaTeX: q1Lines,
+          ),
+        );
+        finalAnswers['$vY when $vX = $x3Disp'] = '\\mathbf{$y3Str}';
+        nextStepNum++;
       }
 
-      // Optional Reverse Query: Find x when y = y3
+      // -----------------------------------------------------------------------
+      // OPTIONAL REVERSE QUERY: Find x when y = y3
+      // -----------------------------------------------------------------------
       if (queryYRaw.trim().isNotEmpty) {
         final _PartFrac y3 = _PartFrac.parse(queryYRaw);
+        final String y3Disp = _fmtCoeff(y3);
         final List<String> q2Lines = [];
         String x3Display = '';
+        String q2Desc = '';
 
         if (modelType == 0) {
           final _PartFrac diff = y3 - aExact;
@@ -450,9 +576,19 @@ class PartialVariationLogic {
           plottedX3 ??= x3Rat.toDouble;
           plottedY3 ??= y3.toDouble;
           q2Lines.addAll([
-            '${_fmtCoeff(y3)} = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}$vX',
-            '${_fmtCoeff(diff)} = $bStr$vX \\implies $vX = \\frac{${_fmtCoeff(diff)}}{$bStr} = \\mathbf{$x3Display}',
+            lawLaTeX,
+            '$y3Disp = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}$vX',
+            '$y3Disp ${aExact.isNeg ? '+ ${_fmtCoeff(aExact.abs())}' : '- $aStr'} = $bStr$vX',
+            '${_fmtCoeff(diff)} = $bStr$vX',
+            if (!bExact.isInt)
+              '$vX = ${diff.toLaTeX()} \\div ${bExact.toLaTeX()} = ${diff.toLaTeX()} \\times ${bExact.reciprocalLaTeX()} = \\mathbf{$x3Display}'
+            else
+              '$vX = \\frac{${_fmtCoeff(diff)}}{$bStr} = \\mathbf{$x3Display}',
           ]);
+          q2Desc =
+          '• **Goal:** Replace \$$vY\$ with \$$y3Disp\$ and unwrap \$$vX\$ using **Reverse BODMAS**.\n'
+              '  1. First ${aExact.isNeg ? 'add' : 'subtract'} \$${_fmtCoeff(aExact.abs())}\$ on **BOTH** sides to isolate \$$bStr$vX = ${_fmtCoeff(diff)}\$.\n'
+              '  2. Next divide **BOTH** sides by \$$bStr\$${!bExact.isInt ? ' (using **Keep, Change, Flip**!)' : ''} to get **\$$vX = $x3Display\$**!';
         } else if (modelType == 1) {
           final _PartFrac diff = y3 - aExact;
           final _PartFrac x3Sq = diff / bExact;
@@ -475,23 +611,39 @@ class PartialVariationLogic {
           plottedX3 ??= x3Val;
           plottedY3 ??= y3.toDouble;
           q2Lines.addAll([
-            '${_fmtCoeff(y3)} = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}${vX}^2',
+            lawLaTeX,
+            '$y3Disp = $aStr ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}${vX}^2',
+            '${_fmtCoeff(diff)} = $bStr${vX}^2',
             '${vX}^2 = \\frac{${_fmtCoeff(diff)}}{$bStr} = \\mathbf{${_fmtCoeff(x3Sq)}}',
             '$vX = \\sqrt{${_fmtCoeff(x3Sq)}} = \\mathbf{$x3Display}',
           ]);
+          q2Desc =
+          '• **Goal:** Plug \$$vY = $y3Disp\$ into \$$lawLaTeX\$ and work backwards to isolate \$$vX\$.\n'
+              '  1. ${aExact.isNeg ? 'Add' : 'Subtract'} \$${_fmtCoeff(aExact.abs())}\$ on both sides: \$$bStr${vX}^2 = ${_fmtCoeff(diff)}\$.\n'
+              '  2. Divide both sides by \$$bStr\$ to get \$${vX}^2 = ${_fmtCoeff(x3Sq)}\$.\n'
+              '  3. **Undo the Square:** Take the positive square root of both sides to obtain **\$$vX = $x3Display\$**!';
         } else if (modelType == 2) {
           final _PartFrac diff = y3 - aExact;
           if (diff.isZero) {
-            throw FormatException('$vY cannot equal the horizontal asymptote a = $aStr.');
+            throw FormatException(
+              '$vY cannot equal the horizontal asymptote a = $aStr.',
+            );
           }
           final _PartFrac x3Rat = bExact / diff;
           x3Display = _fmtCoeff(x3Rat);
           plottedX3 ??= x3Rat.toDouble;
           plottedY3 ??= y3.toDouble;
           q2Lines.addAll([
-            '${_fmtCoeff(y3)} = $aStr + \\frac{$bStr}{$vX} \\implies ${_fmtCoeff(diff)} = \\frac{$bStr}{$vX}',
+            lawLaTeX,
+            '$y3Disp = $aStr ${bExact.isNeg ? '-' : '+'} \\frac{$bAbsStr}{$vX}',
+            '${_fmtCoeff(diff)} = \\frac{$bStr}{$vX}',
+            '\\text{Cross-multiply: } (${_fmtCoeff(diff)})$vX = $bStr',
             '$vX = \\frac{$bStr}{${_fmtCoeff(diff)}} = \\mathbf{$x3Display}',
           ]);
+          q2Desc =
+          '• **Goal:** Plug \$$vY = $y3Disp\$ into \$$lawLaTeX\$ and free \$$vX\$ from the denominator.\n'
+              '  1. ${aExact.isNeg ? 'Add' : 'Subtract'} \$${_fmtCoeff(aExact.abs())}\$ on both sides to isolate the fraction \$\\frac{$bStr}{$vX} = ${_fmtCoeff(diff)}\$.\n'
+              '  2. **Never leave the unknown at the bottom!** Cross-multiply to get \$(${_fmtCoeff(diff)})$vX = $bStr\$, then divide by \$${_fmtCoeff(diff)}\$ to find **\$$vX = $x3Display\$**!';
         } else {
           // Model 3: b*x^2 + a*x - y3 = 0 (Quadratic formula!)
           final double qa = bExact.toDouble;
@@ -499,7 +651,9 @@ class PartialVariationLogic {
           final double qc = -y3.toDouble;
           final double disc = qb * qb - 4 * qa * qc;
           if (disc < 0) {
-            throw const FormatException('No real root for the given target y.');
+            throw const FormatException(
+              'No real root for the given target y.',
+            );
           }
           final double r1 = (-qb + math.sqrt(disc)) / (2 * qa);
           final double r2 = (-qb - math.sqrt(disc)) / (2 * qa);
@@ -508,58 +662,83 @@ class PartialVariationLogic {
           plottedX3 ??= posRoot;
           plottedY3 ??= y3.toDouble;
           q2Lines.addAll([
-            '$bStr${vX}^2 + $aStr$vX - ${_fmtCoeff(y3)} = 0',
-            '$vX = \\frac{-($aStr) \\pm \\sqrt{($aStr)^2 - 4($bStr)(-${_fmtCoeff(y3)})}}{2($bStr)} \\implies $vX = \\mathbf{$x3Display}',
+            '$y3Disp = $aStr$vX ${bExact.isNeg ? '- $bAbsStr' : '+ $bAbsStr'}${vX}^2',
+            '$bStr${vX}^2 ${aExact.isNeg ? '- ${_fmtCoeff(aExact.abs())}' : '+ $aStr'}$vX - $y3Disp = 0',
+            '\\text{Discriminant } \\Delta = ($aStr)^2 - 4($bStr)(-$y3Disp) = ${_cleanDouble(disc, maxDec: 3)}',
+            '$vX = \\frac{-($aStr) \\pm \\sqrt{${_cleanDouble(disc, maxDec: 3)}}}{2($bStr)} \\implies $vX = \\mathbf{$x3Display}',
           ]);
+          q2Desc =
+          '• **Spot the Quadratic!** Moving \$$y3Disp\$ across gives a standard quadratic equation \$A${vX}^2 + B$vX + C = 0\$ with \$A = $bStr\$, \$B = $aStr\$, and \$C = -$y3Disp\$.\n'
+              '• Calculate the discriminant \$B^2 - 4AC = ${_cleanDouble(disc, maxDec: 3)}\$, then plug into the **Quadratic Formula** to get **\$$vX = $x3Display\$**!';
         }
 
         followUpWorkings.addAll([
           '',
-          '\\textbf{Reverse Query: Find } $vX \\textbf{ when } $vY = ${_fmtCoeff(y3)}',
+          '\\textbf{Step $nextStepNum (Reverse Query): Find } $vX \\textbf{ when } $vY = $y3Disp',
           ...q2Lines,
         ]);
-        followUpSteps.add(PartialVarStep(
-          title:
-          'Step ${5 + followUpSteps.length} (Reverse): Find \$$vX\$ When \$$vY = ${_fmtCoeff(y3)}\$',
-          description:
-          '• Substitute \$$vY = ${_fmtCoeff(y3)}\$ into \$$lawLaTeX\$ and solve algebraically for \$$vX\$.',
-          mathLinesLaTeX: q2Lines,
-        ));
-        finalAnswers['$vX when $vY = ${_fmtCoeff(y3)}'] = '\\mathbf{$x3Display}';
+        followUpSteps.add(
+          PartialVarStep(
+            title: 'Step $nextStepNum (Reverse): Find \$$vX\$ When \$$vY = $y3Disp\$',
+            description: q2Desc,
+            mathLinesLaTeX: q2Lines,
+          ),
+        );
+        finalAnswers['$vX when $vY = $y3Disp'] = '\\mathbf{$x3Display}';
+        nextStepNum++;
       }
 
-      // Optional WAEC Break-Even Inequality Solver (Model 0: Fee*x >= a + b*x)
+      // -----------------------------------------------------------------------
+      // OPTIONAL WAEC BREAK-EVEN INEQUALITY SOLVER (Model 0: Fee*x >= a + b*x)
+      // -----------------------------------------------------------------------
       if (modelType == 0 && breakEvenFeeRaw.trim().isNotEmpty) {
         final _PartFrac fee = _PartFrac.parse(breakEvenFeeRaw);
         final _PartFrac netMargin = fee - bExact;
+        final String feeStr = _fmtCoeff(fee);
+
         if (netMargin.toDouble <= 0) {
           followUpWorkings.addAll([
             '',
-            '\\textbf{Break-Even Check (Fee = ${_fmtCoeff(fee)} per unit):}',
-            '\\text{Since Fee } (${_fmtCoeff(fee)}) \\le \\text{ Variable Cost } ($bStr), \\text{ revenue cannot cover the fixed cost } $aStr.',
+            '\\textbf{Step $nextStepNum (Break-Even Check — Fee = $feeStr per unit):}',
+            '\\text{Since Fee } ($feeStr) \\le \\text{ Variable Cost } ($bStr), \\text{ revenue cannot cover the fixed cost } $aStr.',
           ]);
+          followUpSteps.add(
+            PartialVarStep(
+              title: 'Step $nextStepNum: Break-Even Check (Fee = \$$feeStr\$)',
+              description:
+              '• Each unit brings in \$$feeStr\$, which is **less than or equal to** the variable cost per unit (\$$bStr\$). That means it can never pay off the fixed cost (\$$aStr\$)!',
+              mathLinesLaTeX: ['$feeStr \\le $bStr \\implies \\text{Cannot Break Even}'],
+            ),
+          );
           finalAnswers['Break-Even ($vX)'] = '\\text{Not Profitable}';
         } else {
           final _PartFrac exactMin = aExact / netMargin;
           final int leastWhole = exactMin.toDouble.ceil();
+          final bool neededRoundUp = !exactMin.isInt;
           final List<String> beLines = [
-            '\\text{For no loss: Total Revenue } \\ge \\text{ Total Cost}',
-            '${_fmtCoeff(fee)}$vX \\ge $aStr + $bStr$vX',
-            '(${_fmtCoeff(fee)} - $bStr)$vX \\ge $aStr \\implies ${_fmtCoeff(netMargin)}$vX \\ge $aStr',
+            '\\text{No-Loss Rule: Total Revenue } \\ge \\text{ Total Cost}',
+            '$feeStr$vX \\ge $aStr + $bStr$vX',
+            '$feeStr$vX - $bStr$vX \\ge $aStr',
+            '${_fmtCoeff(netMargin)}$vX \\ge $aStr',
             '$vX \\ge \\frac{$aStr}{${_fmtCoeff(netMargin)}} = ${_cleanDouble(exactMin.toDouble, maxDec: 2)}',
             '\\therefore \\; \\text{Least whole number without loss} = \\mathbf{$leastWhole}',
           ];
           followUpWorkings.addAll([
             '',
-            '\\textbf{WAEC Break-Even Analysis (Unit Fee = ${_fmtCoeff(fee)}):}',
+            '\\textbf{Step $nextStepNum (WAEC Break-Even Inequality — Unit Fee = $feeStr):}',
             ...beLines,
           ]);
-          followUpSteps.add(PartialVarStep(
-            title: 'Step ${5 + followUpSteps.length}: Break-Even Inequality (Run Without Loss)',
-            description:
-            '• Set Total Revenue \$\\ge\$ Total Cost (\$${_fmtCoeff(fee)}$vX \\ge $aStr + $bStr$vX\$), solve for \$$vX\$, and round UP to the nearest whole number (**$leastWhole**).',
-            mathLinesLaTeX: beLines,
-          ));
+          followUpSteps.add(
+            PartialVarStep(
+              title: 'Step $nextStepNum: Break-Even Inequality (Run Without Loss)',
+              description:
+              '• **Real-Life Logic:** To run *without making a loss*, Total Money Collected (**\$$feeStr$vX\$**) must be **greater than or equal to (\$\\ge\$)** Total Cost (**\$$aStr + $bStr$vX\$**).\n'
+                  '• Subtract \$$bStr$vX\$ from both sides: every unit leaves a net contribution of **\$${_fmtCoeff(netMargin)}\$** toward paying off the fixed cost **\$$aStr\$**.\n'
+                  '• Divide by \$${_fmtCoeff(netMargin)}\$ to get \$$vX \\ge ${_cleanDouble(exactMin.toDouble, maxDec: 2)}\$.'
+                  '${neededRoundUp ? '\n• **Watch Out!** Always round **UP** (never down!) to the next whole number (**$leastWhole**), because ${leastWhole - 1} would still leave a tiny loss!' : '\n• Since $leastWhole is already an exact whole number, the minimum required is **$leastWhole**!'}',
+              mathLinesLaTeX: beLines,
+            ),
+          );
           finalAnswers['Least $vX (No Loss)'] = '\\mathbf{$leastWhole}';
         }
       }
@@ -571,43 +750,55 @@ class PartialVariationLogic {
           '\\textbf{Step 1: State the Partial Variation Model (Two Constants } a \\text{ and } b\\textbf{)}',
           '\\mathbf{$genModelLaTeX}',
           '',
-          '\\textbf{Step 2: Substitute Both Given Pairs to Form Simultaneous Equations}',
-          eq1LaTeX,
-          eq2LaTeX,
+          '\\textbf{Step 2: Substitute Both Given Clues to Form Simultaneous Equations}',
+          ...formEqLines,
           '',
           '\\textbf{Step 3: Eliminate } a \\textbf{ to Solve for } b',
           ...elimLinesLaTeX,
           '',
-          '\\textbf{Step 4: Substitute } b = $bStr \\textbf{ Back to Find } a \\textbf{ \\& Verify in Eq. (2)}',
+          '\\textbf{Step 4: Back-Substitute } b = $bStr \\textbf{ to Find } a \\textbf{ \\& Verify in Eq. (2)}',
           ...backSubLinesLaTeX,
           '',
-          '\\textbf{Connecting Law: } \\mathbf{$lawLaTeX}',
+          '\\textbf{Step 5: State the Connecting Formula (Law)}',
+          '\\therefore \\; \\mathbf{$lawLaTeX}',
           ...followUpWorkings,
         ],
         steps: [
           PartialVarStep(
-            title: 'Step 1: Translate the Partial Variation Sentence into an Equation',
+            title: 'Step 1: Translate Partial Variation Into a Two-Constant Equation (\$a\$ and \$b\$)',
             description:
-            '• Because \$$vY\$ is $modelDescPlain, write \$$genModelLaTeX\$ where \$a\$ and \$b\$ are constants to be determined.',
-            mathLinesLaTeX: [genModelLaTeX],
+            '• **What makes Partial Variation special?** Unlike direct or inverse variation, \$$vY\$ is built by **adding TWO separate parts together**: it is $modelDescPlain.\n'
+                '• $realLifeHint\n'
+                '• Because there are **TWO unknown constants** (**\$a\$** and **\$b\$**), we always need **TWO given clues** (data pairs) to solve for them simultaneously!',
+            mathLinesLaTeX: ['\\mathbf{$genModelLaTeX}'],
           ),
           PartialVarStep(
-            title: 'Step 2: Substitute Both Given Data Pairs to Form Equations (1) & (2)',
+            title: 'Step 2: Plug In Both Given Clues to Form Equations (1) & (2)',
             description:
-            '• Pair 1: \$($vX = ${x1.toLaTeX()}, \\; $vY = ${y1.toLaTeX()})\$ → Eq. (1).\n'
-                '• Pair 2: \$($vX = ${x2.toLaTeX()}, \\; $vY = ${y2.toLaTeX()})\$ → Eq. (2).',
-            mathLinesLaTeX: [eq1LaTeX, eq2LaTeX],
+            '• **Clue 1:** Replace \$$vX\$ with \$$x1RawDisp\$ and \$$vY\$ with \$$y1Disp\$ to build **Equation (1)**.\n'
+                '• **Clue 2:** Replace \$$vX\$ with \$$x2RawDisp\$ and \$$vY\$ with \$$y2Disp\$ to build **Equation (2)**.'
+                '${(x1.isMixed || x2.isMixed) ? '\n• **Convert Mixed Fractions First:** Always turn mixed numbers into improper fractions before solving!' : ''}'
+                '${(modelType == 1 || modelType == 3) ? '\n• **BODMAS First:** Evaluate the squares (\$${x1.toLaTeX()}^2 = ${c12.toLaTeX()}\$ and \$${x2.toLaTeX()}^2 = ${c22.toLaTeX()}\$) so each equation looks clean!' : ''}',
+            mathLinesLaTeX: formEqLines,
           ),
           PartialVarStep(
-            title: 'Step 3: Eliminate Constant \$a\$ to Find Constant \$b\$',
+            title: 'Step 3: Eliminate Constant \$a\$ to Solve for Constant \$b\$',
             description: elimPlain,
             mathLinesLaTeX: elimLinesLaTeX,
           ),
           PartialVarStep(
             title: 'Step 4: Back-Substitute \$b = $bStr\$ to Find \$a\$ & Verify in Eq. (2)',
             description:
-            '• Substitute \$b = $bStr\$ into Equation (1) to get \$a = $aStr\$, verify both constants in Equation (2), and write the final connecting law \$$lawLaTeX\$.',
-            mathLinesLaTeX: [...backSubLinesLaTeX, '\\therefore \\; \\mathbf{$lawLaTeX}'],
+            '• Now that we know **\$b = $bStr\$**, plug it back into **Equation (1)** so only **\$a\$** is left!\n'
+                '• Evaluate the \$b\$-term first (\$${_fmtCoeff(bTerm1)}\$), then move it to the other side using the **Balance Scale Rule** to get **\$a = $aStr\$**.\n'
+                '• **Smart Exam Habit (Double-Check!):** Always test your values (\$a = $aStr\$, \$b = $bStr\$) inside **Equation (2)** — getting \$${y2.toLaTeX()}\$ proves 100% that both constants are right!',
+            mathLinesLaTeX: backSubLinesLaTeX,
+          ),
+          PartialVarStep(
+            title: 'Step 5: Write the Final Connecting Law',
+            description:
+            '• Plug **\$a = $aStr\$** and **\$b = $bStr\$** back into the original model \$$genModelLaTeX\$ to get the formula connecting \$$vY\$ and \$$vX\$!',
+            mathLinesLaTeX: ['\\therefore \\; \\mathbf{$lawLaTeX}'],
           ),
           ...followUpSteps,
         ],

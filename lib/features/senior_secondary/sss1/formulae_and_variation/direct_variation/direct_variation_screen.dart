@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../../core/widgets/math_input_kit.dart';
 import 'direct_variation_logic.dart';
 import 'direct_variation_models.dart';
 
@@ -16,9 +17,10 @@ class DirectVariationScreen extends StatefulWidget {
 }
 
 class _DirectVariationScreenState extends State<DirectVariationScreen> {
-  int _inputMode = 1; // 0: AI Vision, 1: Manual Builder
-  int _mode = 0; // 0: Standard/Power Direct (y ∝ x^p), 1: Shifted Direct ((y+c) ∝ x^p)
+  int _inputMode = 1; // 0: AI Vision, 1: Visual Builder
+  int _mode = 0; // 0: Standard/Power Direct (y ∝ x^p), 1: Shifted Direct ((y ± c) ∝ x^p)
   String _powerKey = '1'; // '1', '2', '3', '1/2', '1/3'
+  String _shiftSign = '-'; // '+' or '-' for kid-friendly shifted direct builder
 
   final TextEditingController _aiController = TextEditingController();
   bool _isLoadingAI = false;
@@ -52,13 +54,44 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
     super.dispose();
   }
 
+  /// Splits a signed shift string like "-3" or "+2" into `_shiftSign` and positive magnitude text.
+  void _setShiftFromSignedString(String raw) {
+    final String s = raw.trim().replaceAll('−', '-');
+    if (s.isEmpty || s == '0') {
+      _shiftSign = '-';
+      _shiftCtrl.text = '';
+    } else if (s.startsWith('-')) {
+      _shiftSign = '-';
+      _shiftCtrl.text = s.substring(1).trim();
+    } else if (s.startsWith('+')) {
+      _shiftSign = '+';
+      _shiftCtrl.text = s.substring(1).trim();
+    } else {
+      _shiftSign = '+';
+      _shiftCtrl.text = s;
+    }
+  }
+
+  String _assembledSignedShift() {
+    if (_mode != 1) return '0';
+    final String mag = _shiftCtrl.text.trim().replaceAll('−', '-');
+    if (mag.isEmpty) return '0';
+    // If user typed a leading sign manually anyway, respect it cleanly
+    if (mag.startsWith('-') || mag.startsWith('+')) return mag;
+    return '$_shiftSign$mag';
+  }
+
   void _applyPreset(DirectVarPreset p) {
     setState(() {
       _mode = p.mode;
       _powerKey = p.powerKey;
       _varYCtrl.text = p.varY;
       _varXCtrl.text = p.varX;
-      _shiftCtrl.text = p.mode == 1 ? p.shiftC : '';
+      if (p.mode == 1) {
+        _setShiftFromSignedString(p.shiftC);
+      } else {
+        _shiftCtrl.clear();
+      }
       _y1Ctrl.text = p.y1;
       _x1Ctrl.text = p.x1;
       _qXCtrl.text = p.queryX;
@@ -86,7 +119,9 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
     if (inputText.isEmpty && _selectedImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter a direct variation question or upload an image.'),
+          content: Text(
+            'Please enter a direct variation question or upload an image.',
+          ),
         ),
       );
       return;
@@ -137,7 +172,7 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
         _varXCtrl.text = (jsonMap['varX'] ?? 'x').toString();
         final String pk = (jsonMap['powerKey'] ?? '1').toString();
         if (['1', '2', '3', '1/2', '1/3'].contains(pk)) _powerKey = pk;
-        _shiftCtrl.text = (jsonMap['shiftC'] ?? '').toString();
+        _setShiftFromSignedString((jsonMap['shiftC'] ?? '').toString());
         _y1Ctrl.text = (jsonMap['y1'] ?? '').toString();
         _x1Ctrl.text = (jsonMap['x1'] ?? '').toString();
         _qXCtrl.text = (jsonMap['queryX'] ?? '').toString();
@@ -150,7 +185,8 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-                'AI extraction failed. Please select a practice preset or use the Manual Builder.'),
+              'AI extraction failed. Please select a practice preset or use the Visual Builder.',
+            ),
           ),
         );
       }
@@ -167,7 +203,7 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
         varYRaw: _varYCtrl.text,
         varXRaw: _varXCtrl.text,
         powerKey: _powerKey,
-        shiftCRaw: _shiftCtrl.text,
+        shiftCRaw: _assembledSignedShift(),
         y1Raw: _y1Ctrl.text,
         x1Raw: _x1Ctrl.text,
         queryXRaw: _qXCtrl.text,
@@ -181,6 +217,48 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
     });
   }
 
+  /// Generates the live textbook LaTeX preview for the current direct variation statement.
+  String _buildLivePreviewLaTeX() {
+    final String vY = _varYCtrl.text.trim().isEmpty
+        ? '\\square'
+        : MathInputSanitizer.termToLaTeX(_varYCtrl.text.trim()[0]);
+    final String vX = _varXCtrl.text.trim().isEmpty
+        ? '\\square'
+        : MathInputSanitizer.termToLaTeX(_varXCtrl.text.trim()[0]);
+
+    String rhs;
+    switch (_powerKey) {
+      case '2':
+        rhs = '$vX^2';
+        break;
+      case '3':
+        rhs = '$vX^3';
+        break;
+      case '1/2':
+        rhs = '\\sqrt{$vX}';
+        break;
+      case '1/3':
+        rhs = '\\sqrt[3]{$vX}';
+        break;
+      default:
+        rhs = vX;
+    }
+
+    if (_mode == 1) {
+      final String c = _shiftCtrl.text.trim().isEmpty
+          ? '\\square'
+          : MathInputSanitizer.termToLaTeX(_shiftCtrl.text.trim());
+      return '($vY $_shiftSign $c) \\propto $rhs';
+    }
+    return '$vY \\propto $rhs';
+  }
+
+  String _activeYLabel() =>
+      _varYCtrl.text.trim().isEmpty ? 'y' : _varYCtrl.text.trim()[0];
+
+  String _activeXLabel() =>
+      _varXCtrl.text.trim().isEmpty ? 'x' : _varXCtrl.text.trim()[0];
+
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
@@ -192,89 +270,102 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
     );
   }
 
+  /// Renders rich pedagogical text supporting inline LaTeX (`$...$`),
+  /// bold callouts (`**...**`), and italic emphasis (`*...*`), including
+  /// inline LaTeX nested inside bold or italic spans.
   Widget _buildRichMathText(
       String text, {
         required TextStyle style,
         TextStyle? mathStyle,
       }) {
-    final RegExp inlineMathReg = RegExp(r'\$([^$]+)\$');
-    final Iterable<RegExpMatch> matches = inlineMathReg.allMatches(text);
-    if (matches.isEmpty) return Text(text, style: style);
+    final List<InlineSpan> spans = _parseInlineSpans(
+      text,
+      style: style,
+      mathStyle: mathStyle,
+    );
+    if (spans.length == 1 && spans.first is TextSpan) {
+      return Text(text, style: style);
+    }
+    return Text.rich(TextSpan(children: spans));
+  }
+
+  List<InlineSpan> _parseInlineSpans(
+      String text, {
+        required TextStyle style,
+        TextStyle? mathStyle,
+      }) {
+    final RegExp tokenReg = RegExp(
+      r'(\$[^$]+\$|\*\*[\s\S]+?\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*)',
+    );
+    final Iterable<RegExpMatch> matches = tokenReg.allMatches(text);
+    if (matches.isEmpty) {
+      return [TextSpan(text: text, style: style)];
+    }
 
     final List<InlineSpan> spans = [];
     int lastEnd = 0;
     for (final RegExpMatch m in matches) {
       if (m.start > lastEnd) {
         spans.add(
-            TextSpan(text: text.substring(lastEnd, m.start), style: style));
+          TextSpan(text: text.substring(lastEnd, m.start), style: style),
+        );
       }
-      final String latexExpr = (m.group(1) ?? '').trim();
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.0),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Math.tex(
-                latexExpr,
-                textStyle: mathStyle ??
-                    style.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.deepPurple,
-                    ),
-                onErrorFallback: (FlutterMathException e) => Text(
+      final String token = m.group(0)!;
+      if (token.startsWith(r'$') && token.endsWith(r'$')) {
+        final String latexExpr = token.substring(1, token.length - 1).trim();
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Math.tex(
                   latexExpr,
-                  style: mathStyle ??
+                  textStyle: mathStyle ??
                       style.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Colors.deepPurple,
                       ),
+                  onErrorFallback: (FlutterMathException e) => Text(
+                    latexExpr,
+                    style: mathStyle ??
+                        style.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.deepPurple,
+                        ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
+      } else if (token.startsWith('**') && token.endsWith('**')) {
+        final String inner = token.substring(2, token.length - 2);
+        spans.addAll(
+          _parseInlineSpans(
+            inner,
+            style: style.copyWith(fontWeight: FontWeight.bold),
+            mathStyle: mathStyle,
+          ),
+        );
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        final String inner = token.substring(1, token.length - 1);
+        spans.addAll(
+          _parseInlineSpans(
+            inner,
+            style: style.copyWith(fontStyle: FontStyle.italic),
+            mathStyle: mathStyle,
+          ),
+        );
+      }
       lastEnd = m.end;
     }
     if (lastEnd < text.length) {
       spans.add(TextSpan(text: text.substring(lastEnd), style: style));
     }
-    return Text.rich(TextSpan(children: spans));
-  }
-
-  Widget _buildTextField(
-      TextEditingController controller,
-      String label, {
-        String? hint,
-      }) {
-    return TextField(
-      controller: controller,
-      style: const TextStyle(
-        fontWeight: FontWeight.w600,
-        color: Colors.deepPurple,
-      ),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: Colors.deepPurple.shade700, fontSize: 12.5),
-        hintText: hint,
-        isDense: true,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding:
-        const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: Colors.deepPurple.shade200),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
-        ),
-      ),
-    );
+    return spans;
   }
 
   Widget _buildPresetsBar() {
@@ -282,7 +373,7 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("Optional Quick-Load Practice & WAEC/JAMB Examples:"),
+        _buildSectionTitle("Quick-Load WAEC & JAMB Direct Variation Examples (1-Tap):"),
         const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -291,8 +382,11 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8.0),
                 child: ActionChip(
-                  avatar: const Icon(Icons.trending_up_rounded,
-                      size: 16, color: Colors.deepPurple),
+                  avatar: const Icon(
+                    Icons.trending_up_rounded,
+                    size: 16,
+                    color: Colors.deepPurple,
+                  ),
                   label: Text(
                     p.chipLabel,
                     style: const TextStyle(
@@ -317,7 +411,7 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("1. Select Direct Variation Form:"),
+        _buildSectionTitle("1. Pick the Variation Shape:"),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -341,8 +435,9 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
               selectedColor: Colors.deepPurple,
               backgroundColor: Colors.deepPurple.shade50,
               side: BorderSide(
-                color:
-                _mode == 0 ? Colors.deepPurple : Colors.deepPurple.shade200,
+                color: _mode == 0
+                    ? Colors.deepPurple
+                    : Colors.deepPurple.shade200,
               ),
               showCheckmark: false,
               onSelected: (_) => setState(() => _mode = 0),
@@ -354,7 +449,7 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
                 color: _mode == 1 ? Colors.white : Colors.deepPurple,
               ),
               label: Text(
-                'Shifted Direct (JAMB: (y + c) ∝ xᵖ)',
+                'Shifted Direct (JAMB: (y ± c) ∝ xᵖ)',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
@@ -365,8 +460,9 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
               selectedColor: Colors.deepPurple,
               backgroundColor: Colors.deepPurple.shade50,
               side: BorderSide(
-                color:
-                _mode == 1 ? Colors.deepPurple : Colors.deepPurple.shade200,
+                color: _mode == 1
+                    ? Colors.deepPurple
+                    : Colors.deepPurple.shade200,
               ),
               showCheckmark: false,
               onSelected: (_) => setState(() => _mode = 1),
@@ -378,13 +474,16 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
   }
 
   Widget _buildModeSpecificForm() {
-    const List<Map<String, String>> powers = [
-      {'k': '1', 'l': 'x (Linear)'},
-      {'k': '2', 'l': 'x² (Square)'},
-      {'k': '3', 'l': 'x³ (Cube)'},
-      {'k': '1/2', 'l': '√x (Sq Root)'},
-      {'k': '1/3', 'l': '∛x (Cube Root)'},
+    const List<({String k, String label, String tex})> powers = [
+      (k: '1', label: 'Linear', tex: '\\square'),
+      (k: '2', label: 'Square', tex: '\\square^2'),
+      (k: '3', label: 'Cube', tex: '\\square^3'),
+      (k: '1/2', label: 'Sq Root', tex: '\\sqrt{\\square}'),
+      (k: '1/3', label: 'Cube Root', tex: '\\sqrt[3]{\\square}'),
     ];
+
+    final String yLbl = _activeYLabel();
+    final String xLbl = _activeXLabel();
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -396,77 +495,179 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionTitle("2. Choose Power & Enter Known Pair + Follow-Up Queries:"),
+          LiveMathPreviewBanner(
+            label: 'Live Proportionality Preview:',
+            latex: _buildLivePreviewLaTeX(),
+            helperNote:
+            'Tap a power chip and fill the boxes below — watch your equation update live!',
+          ),
+          const SizedBox(height: 14),
+          _buildSectionTitle("2. Tap the Power / Root on the Right Side:"),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: powers.map((p) {
-              final bool sel = _powerKey == p['k'];
+              final bool sel = _powerKey == p.k;
               return ChoiceChip(
                 visualDensity: VisualDensity.compact,
-                label: Text(
-                  p['l']!,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: sel ? Colors.white : Colors.deepPurple,
-                  ),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${p.label} ',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: sel ? Colors.white : Colors.deepPurple,
+                      ),
+                    ),
+                    Math.tex(
+                      p.tex,
+                      textStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: sel ? Colors.amberAccent : Colors.deepPurple,
+                      ),
+                    ),
+                  ],
                 ),
                 selected: sel,
                 selectedColor: Colors.deepPurple,
                 backgroundColor: Colors.white,
                 showCheckmark: false,
-                onSelected: (_) => setState(() => _powerKey = p['k']!),
+                onSelected: (_) => setState(() => _powerKey = p.k),
               );
             }).toList(),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
+          _buildSectionTitle("3. Fill in Your Variable Letters${_mode == 1 ? ' & Shift' : ''}:"),
+          const SizedBox(height: 8),
+          Center(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (_mode == 1)
+                    const Text(
+                      '(',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.deepPurple,
+                      ),
+                    ),
+                  MathSlotBox(
+                    controller: _varYCtrl,
+                    hint: 'y',
+                    label: 'Left',
+                    width: 68,
+                    onChanged: () => setState(() {}),
+                  ),
+                  if (_mode == 1) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: SignTogglePill(
+                        currentSign: _shiftSign,
+                        onToggle: (s) => setState(() => _shiftSign = s),
+                      ),
+                    ),
+                    MathSlotBox(
+                      controller: _shiftCtrl,
+                      hint: '3',
+                      label: 'Shift',
+                      width: 68,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: () => setState(() {}),
+                    ),
+                    const Text(
+                      ')',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.deepPurple,
+                      ),
+                    ),
+                  ],
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      '∝',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.deepPurple,
+                      ),
+                    ),
+                  ),
+                  MathSlotBox(
+                    controller: _varXCtrl,
+                    hint: 'x',
+                    label: 'Right',
+                    width: 68,
+                    onChanged: () => setState(() {}),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildSectionTitle("4. Enter the Known Pair (To Find Constant k):"),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
-                child: _buildTextField(_varYCtrl, "Left Var (e.g. P, a, y)", hint: "y"),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildTextField(_varXCtrl, "Right Var (e.g. R, b, x)", hint: "x"),
-              ),
-              if (_mode == 1) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildTextField(_shiftCtrl, "Shift c₀", hint: "-3 or +2"),
+                child: MathSlotBox(
+                  controller: _y1Ctrl,
+                  label: 'Given $yLbl',
+                  hint: 'e.g. 10 or 3',
+                  onChanged: () => setState(() {}),
                 ),
-              ],
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  'when',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.deepPurple,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: MathSlotBox(
+                  controller: _x1Ctrl,
+                  label: 'Given $xLbl',
+                  hint: 'e.g. 12 or 2',
+                  onChanged: () => setState(() {}),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
+          _buildSectionTitle("5. Optional Follow-Up Questions (Leave Blank If Not Asked):"),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
-                child: _buildTextField(_y1Ctrl, "Given Left Value (y₁)", hint: "e.g. 10 or 3"),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildTextField(_x1Ctrl, "Given Right Value (x₁)", hint: "e.g. 12 or 2"),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildTextField(
-                  _qXCtrl,
-                  "Find y when x = (Opt.)",
-                  hint: "e.g. 3 or 5",
+                child: MathSlotBox(
+                  controller: _qXCtrl,
+                  label: 'Find $yLbl when $xLbl =',
+                  hint: 'e.g. 3 or 5',
+                  onChanged: () => setState(() {}),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
-                child: _buildTextField(
-                  _qYCtrl,
-                  "Find x when y = (Opt.)",
-                  hint: "e.g. 6 or 12",
+                child: MathSlotBox(
+                  controller: _qYCtrl,
+                  label: 'Find $xLbl when $yLbl =',
+                  hint: 'e.g. 6 or 12',
+                  onChanged: () => setState(() {}),
                 ),
               ),
             ],
@@ -490,7 +691,7 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
               0: Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  "📷 AI Vision",
+                  "📷 AI Photo / Text",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13.5,
@@ -501,7 +702,7 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
               1: Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  "🛠️ Manual Builder",
+                  "🧩 Visual Builder",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13.5,
@@ -574,13 +775,19 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
               children: [
                 const Icon(Icons.check_circle, color: Colors.green),
                 const SizedBox(width: 8),
-                const Text("Image Attached",
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, color: Colors.green)),
+                const Text(
+                  "Image Attached",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green,
+                  ),
+                ),
                 TextButton(
                   onPressed: () => setState(() => _selectedImage = null),
-                  child:
-                  const Text("Remove", style: TextStyle(color: Colors.red)),
+                  child: const Text(
+                    "Remove",
+                    style: TextStyle(color: Colors.red),
+                  ),
                 ),
               ],
             ),
@@ -594,14 +801,16 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
               labelStyle: const TextStyle(color: Colors.deepPurple),
               hintText:
               "e.g. If y varies directly as the square of x, and y = 98 when x = 7, calculate y when x = 5.",
-              border:
-              OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 16),
           if (_isLoadingAI)
             const Center(
-                child: CircularProgressIndicator(color: Colors.deepPurple))
+              child: CircularProgressIndicator(color: Colors.deepPurple),
+            )
           else
             ElevatedButton.icon(
               onPressed: _solveWithAI,
@@ -609,15 +818,17 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
               label: const Text(
                 "Extract & Solve Direct Variation",
                 style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white),
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 56),
                 backgroundColor: Colors.deepPurple,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
         ] else ...[
@@ -633,15 +844,17 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
             label: const Text(
               "Solve & Plot Direct Variation Step-by-Step",
               style: TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white),
+                fontSize: 16.5,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(double.infinity, 56),
               backgroundColor: Colors.deepPurple,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ],
@@ -810,7 +1023,10 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
           child: Text(
             _result!.errorMessage ?? "Invalid input.",
             style: const TextStyle(
-                color: Colors.red, fontWeight: FontWeight.bold, fontSize: 16),
+              color: Colors.red,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -860,7 +1076,10 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
             borderRadius: BorderRadius.circular(12),
             boxShadow: const [
               BoxShadow(
-                  color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))
+                color: Colors.black12,
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
             ],
           ),
           child: ClipRRect(
@@ -939,11 +1158,14 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
           color: Colors.deepPurple.shade50,
           elevation: 0.5,
           margin: EdgeInsets.zero,
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Padding(
-            padding:
-            const EdgeInsets.symmetric(vertical: 20.0, horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(
+              vertical: 20.0,
+              horizontal: 16.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -994,11 +1216,14 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
           return Card(
             margin: const EdgeInsets.symmetric(vertical: 6),
             elevation: 1,
-            shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: ListTile(
-              contentPadding:
-              const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 16,
+              ),
               leading: CircleAvatar(
                 backgroundColor: Colors.deepPurple.shade100,
                 foregroundColor: Colors.deepPurple,
@@ -1047,8 +1272,9 @@ class _DirectVariationScreenState extends State<DirectVariationScreen> {
                         children: [
                           for (final String mLine in mathLines)
                             Padding(
-                              padding:
-                              const EdgeInsets.symmetric(vertical: 5.0),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 5.0,
+                              ),
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Math.tex(
@@ -1188,26 +1414,49 @@ class _DirectVariationGraphPainter extends CustomPainter {
       final double gy = maxY * i / 4;
       canvas.drawLine(toCanvas(gx, 0), toCanvas(gx, maxY), gridPaint);
       canvas.drawLine(toCanvas(0, gy), toCanvas(maxX, gy), gridPaint);
-      _drawText(canvas, gx.toStringAsFixed(1),
-          Offset(toCanvas(gx, 0).dx, padT + plotH + 6),
-          fontSize: 9.5, centerX: true);
-      _drawText(canvas, gy.toStringAsFixed(1),
-          Offset(padL - 6, toCanvas(0, gy).dy),
-          fontSize: 9.5, alignRight: true, centerY: true);
+      _drawText(
+        canvas,
+        gx.toStringAsFixed(1),
+        Offset(toCanvas(gx, 0).dx, padT + plotH + 6),
+        fontSize: 9.5,
+        centerX: true,
+      );
+      _drawText(
+        canvas,
+        gy.toStringAsFixed(1),
+        Offset(padL - 6, toCanvas(0, gy).dy),
+        fontSize: 9.5,
+        alignRight: true,
+        centerY: true,
+      );
     }
 
     // Axes
     final Paint axisPaint = Paint()
       ..color = Colors.deepPurple.shade800
       ..strokeWidth = 2.0;
-    canvas.drawLine(toCanvas(0, 0), Offset(padL + plotW + 8, padT + plotH), axisPaint);
+    canvas.drawLine(
+      toCanvas(0, 0),
+      Offset(padL + plotW + 8, padT + plotH),
+      axisPaint,
+    );
     canvas.drawLine(toCanvas(0, 0), Offset(padL, padT - 6), axisPaint);
 
-    _drawText(canvas, '${data.varY}-axis', Offset(padL + 6, 2),
-        fontSize: 11, color: Colors.deepPurple.shade900);
-    _drawText(canvas, '${data.varX}-axis',
-        Offset(padL + plotW, padT + plotH + 18),
-        fontSize: 11, color: Colors.deepPurple.shade900, alignRight: true);
+    _drawText(
+      canvas,
+      '${data.varY}-axis',
+      Offset(padL + 6, 2),
+      fontSize: 11,
+      color: Colors.deepPurple.shade900,
+    );
+    _drawText(
+      canvas,
+      '${data.varX}-axis',
+      Offset(padL + plotW, padT + plotH + 18),
+      fontSize: 11,
+      color: Colors.deepPurple.shade900,
+      alignRight: true,
+    );
 
     // Smooth Curve
     final Path path = Path();
@@ -1244,7 +1493,10 @@ class _DirectVariationGraphPainter extends CustomPainter {
       _drawText(
         canvas,
         '(${data.x1.toStringAsFixed(1)}, ${data.y1.toStringAsFixed(1)})',
-        Offset(math.min(p1.dx + 6, padL + plotW - 54), math.max(p1.dy - 14, padT + 4)),
+        Offset(
+          math.min(p1.dx + 6, padL + plotW - 54),
+          math.max(p1.dy - 14, padT + 4),
+        ),
         fontSize: 10.5,
         color: Colors.blue.shade900,
       );
@@ -1263,7 +1515,10 @@ class _DirectVariationGraphPainter extends CustomPainter {
       _drawText(
         canvas,
         '(${data.x2!.toStringAsFixed(1)}, ${data.y2!.toStringAsFixed(1)})',
-        Offset(math.min(p2.dx + 6, padL + plotW - 58), math.max(p2.dy + 6, padT + 14)),
+        Offset(
+          math.min(p2.dx + 6, padL + plotW - 58),
+          math.max(p2.dy + 6, padT + 14),
+        ),
         fontSize: 10.5,
         color: Colors.green.shade900,
       );
@@ -1271,5 +1526,6 @@ class _DirectVariationGraphPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DirectVariationGraphPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _DirectVariationGraphPainter oldDelegate) =>
+      true;
 }
