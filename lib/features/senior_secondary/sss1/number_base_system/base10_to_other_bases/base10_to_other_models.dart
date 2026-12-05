@@ -1,69 +1,146 @@
-/// Represents a single pedagogical step in the Base 10 to Other Bases solver.
-/// Every element in [mathLinesLaTeX] is rendered on its own dedicated vertical line via Math.tex.
-class Base10ToOtherStep {
+/// Represents a single zero-skipped-step pedagogical card in the SS1
+/// Number Base Systems — Base 10 to Other Bases converter.
+/// Every element in [mathLinesLaTeX] is rendered on its own dedicated vertical
+/// line via `Math.tex`.
+class Base10ConversionStep {
+  final int stepNumber;
+  final String ruleUsed;
   final String title;
   final String description;
   final List<String> mathLinesLaTeX;
 
-  const Base10ToOtherStep({
+  /// Marks Step 1 rule/concept recall cards for highlighted amber styling.
+  final bool isRuleRecall;
+
+  const Base10ConversionStep({
+    required this.stepNumber,
+    required this.ruleUsed,
     required this.title,
     required this.description,
     required this.mathLinesLaTeX,
+    this.isRuleRecall = false,
   });
 }
 
-/// Represents one row in the Repeated Division Ladder (Integer Part Conversion).
-class DivisionStepRow {
-  final int dividend;
-  final int divisor;
-  final int quotient;
-  final int remainder;
-  final String digitChar;
+/// A single rung of the authentic Nigerian/WAEC vertical repeated-division
+/// ladder for whole-number conversion (e.g. `2 | 45 -> 22 R 1`).
+class DivisionLadderRow {
+  final int stepIndex;
+  final int divisorBase;
+  final String dividendText;
+  final String quotientText;
+  final int remainderValue;
+  final String remainderSymbol; // e.g. "1", "A", "T"
 
-  const DivisionStepRow({
-    required this.dividend,
-    required this.divisor,
-    required this.quotient,
-    required this.remainder,
-    required this.digitChar,
+  const DivisionLadderRow({
+    required this.stepIndex,
+    required this.divisorBase,
+    required this.dividendText,
+    required this.quotientText,
+    required this.remainderValue,
+    required this.remainderSymbol,
   });
 }
 
-/// Represents one row in the Repeated Multiplication Table (Fractional Part Conversion).
-class FractionMultStepRow {
-  final String startFractionStr;
-  final int targetBase;
-  final String productStr;
+/// A single row of repeated multiplication for converting a Base-10 fractional
+/// part into another base (reading integer carries top-to-bottom `↓`).
+class FractionMultiplyRow {
+  final int stepIndex;
+  final String inputFracText; // Decimal preview of current fraction, e.g. "0.625"
+  final String inputRationalText; // Exact reduced rational, e.g. "5/8"
+  final int multiplierBase;
+  final String productText; // e.g. "1.25"
   final int integerCarry;
-  final String digitChar;
-  final String nextFractionStr;
+  final String carrySymbol; // e.g. "1", "A", "T"
+  final String remainingFracText; // e.g. "0.25"
+  final bool isCycleMember; // True if this digit lies inside a recurring block
 
-  const FractionMultStepRow({
-    required this.startFractionStr,
-    required this.targetBase,
-    required this.productStr,
+  const FractionMultiplyRow({
+    required this.stepIndex,
+    required this.inputFracText,
+    required this.inputRationalText,
+    required this.multiplierBase,
+    required this.productText,
     required this.integerCarry,
-    required this.digitChar,
-    required this.nextFractionStr,
+    required this.carrySymbol,
+    required this.remainingFracText,
+    this.isCycleMember = false,
   });
 }
 
-/// Encapsulates all visual elements for the Interactive Division Ladder & Visualizer.
-class Base10ToOtherCanvasData {
+/// A single entry in the Multi-Base Side-by-Side Comparison Matrix (Mode 2).
+class MultiBaseComparisonRow {
+  final int base;
+  final String baseName;
+  final String resultDigits;
+  final String resultLaTeX;
+  final int digitCount;
+  final String digitKeyNote;
+
+  const MultiBaseComparisonRow({
+    required this.base,
+    required this.baseName,
+    required this.resultDigits,
+    required this.resultLaTeX,
+    required this.digitCount,
+    required this.digitKeyNote,
+  });
+}
+
+/// Visual board rendering style for the Base-10-to-Other Interactive Canvas.
+enum Base10VisualKind {
+  wholeLadder, // Single vertical WAEC division ladder with terminal 0 & upward ↑ arrow
+  decimalSplitBoard, // Left: Whole division ladder ↑ | Right: Fraction multiplication strip ↓
+  multiBaseSpotlight, // Spotlight division ladder paired with multi-base summary
+}
+
+/// Complete scene specification for the Pan & Zoom CustomPainter Board.
+class Base10CanvasData {
+  final int totalSteps;
+  final Base10VisualKind visualKind;
+  final String inputDisplay;
+  final int targetBase;
+  final bool useBase12TE;
+  final List<DivisionLadderRow> ladderRows;
+  final List<FractionMultiplyRow> fractionRows;
+  final bool isRecurringFraction;
+  final int recurringStartIndex; // 0-based index in fractionRows where cycle begins
+
+  final String wholeResultDigits;
+  final String exactResultLaTeX;
+
+  /// Step indices when specific visual components glow deep orange during playback.
+  final List<int> ladderHighlightSteps;
+  final List<int> upwardArrowHighlightSteps;
+  final List<int> fractionHighlightSteps;
+  final List<int> downwardArrowHighlightSteps;
+
   final String headerLaTeX;
   final String subHeaderLaTeX;
-
   final String card1Title;
   final String card1LaTeX;
   final String card2Title;
   final String card2LaTeX;
   final String card3Title;
   final String card3LaTeX;
-
-  final String mainBoxLaTeX; // Division Ladder / Fractional Table rendered via Math.tex
   final String bottomSummaryLaTeX;
 
-  const Base10ToOtherCanvasData({
+  const Base10CanvasData({
+    this.totalSteps = 1,
+    this.visualKind = Base10VisualKind.wholeLadder,
+    this.inputDisplay = '',
+    this.targetBase = 2,
+    this.useBase12TE = false,
+    this.ladderRows = const [],
+    this.fractionRows = const [],
+    this.isRecurringFraction = false,
+    this.recurringStartIndex = -1,
+    this.wholeResultDigits = '',
+    this.exactResultLaTeX = '',
+    this.ladderHighlightSteps = const [],
+    this.upwardArrowHighlightSteps = const [],
+    this.fractionHighlightSteps = const [],
+    this.downwardArrowHighlightSteps = const [],
     this.headerLaTeX = '',
     this.subHeaderLaTeX = '',
     this.card1Title = '',
@@ -72,42 +149,58 @@ class Base10ToOtherCanvasData {
     this.card2LaTeX = '',
     this.card3Title = '',
     this.card3LaTeX = '',
-    this.mainBoxLaTeX = '',
     this.bottomSummaryLaTeX = '',
   });
 }
 
-/// Pre-configured examination & practice preset for instant one-tap loading.
+/// Pre-configured SS1 & WAEC Base-10-to-Other preset for instant 1-tap loading.
+///
+/// [convMode] mapping:
+/// - `0`: Whole Numbers (Authentic Vertical Division Ladder `↑`)
+/// - `1`: Decimals & Common Fractions (Split Ladder `↑` + Multiplication `↓` + Exact Cycle Overline)
+/// - `2`: Multi-Base Comparator (Simultaneous Base 2, 5, 8, 12 & 16 Table)
 class Base10ToOtherPreset {
   final String chipLabel;
-  final int mode;
-  // 0: Whole Number Conversion (Base 10 -> Base 2 to 16 via Repeated Division)
-  // 1: Decimal / Fractional Number Conversion (Base 10 -> Base 2 to 16 via Division + Multiplication)
-  final String numberInput;
-  final String targetBaseInput;
-  final String precisionInput;
+  final int convMode;
+  final String decimalInput;
+  final int targetBase;
+  final bool useBase12TE;
 
   const Base10ToOtherPreset({
     required this.chipLabel,
-    required this.mode,
-    required this.numberInput,
-    required this.targetBaseInput,
-    this.precisionInput = '6',
+    required this.convMode,
+    required this.decimalInput,
+    this.targetBase = 2,
+    this.useBase12TE = false,
   });
 }
 
-/// Holds the complete evaluated results, line-by-line workings, steps, and visualizer state.
-class Base10ToOtherResult {
-  final int mode;
+/// Complete evaluated Base 10 to Other Bases conversion result.
+class Base10ConversionResult {
+  final int convMode;
+  final String ruleRecallTitle;
+  final String ruleRecallBody;
+  final String digitKeyNote;
+  final List<DivisionLadderRow> ladderRows;
+  final List<FractionMultiplyRow> fractionRows;
+  final List<MultiBaseComparisonRow> multiBaseRows;
+  final bool isRecurringFraction;
   final Map<String, String> finalAnswersLaTeX;
   final List<String> workingsLaTeX;
-  final List<Base10ToOtherStep> steps;
-  final Base10ToOtherCanvasData canvasData;
+  final List<Base10ConversionStep> steps;
+  final Base10CanvasData canvasData;
   final bool valid;
   final String? errorMessage;
 
-  const Base10ToOtherResult({
-    required this.mode,
+  const Base10ConversionResult({
+    required this.convMode,
+    this.ruleRecallTitle = '',
+    this.ruleRecallBody = '',
+    this.digitKeyNote = '',
+    this.ladderRows = const [],
+    this.fractionRows = const [],
+    this.multiBaseRows = const [],
+    this.isRecurringFraction = false,
     required this.finalAnswersLaTeX,
     required this.workingsLaTeX,
     required this.steps,
@@ -116,16 +209,16 @@ class Base10ToOtherResult {
     this.errorMessage,
   });
 
-  factory Base10ToOtherResult.error({
-    required int mode,
+  factory Base10ConversionResult.error({
+    required int convMode,
     required String message,
   }) {
-    return Base10ToOtherResult(
-      mode: mode,
+    return Base10ConversionResult(
+      convMode: convMode,
       finalAnswersLaTeX: const {},
       workingsLaTeX: const [],
       steps: const [],
-      canvasData: const Base10ToOtherCanvasData(),
+      canvasData: const Base10CanvasData(),
       valid: false,
       errorMessage: message,
     );

@@ -116,7 +116,7 @@ class _QuadrilateralsScreenState extends State<QuadrilateralsScreen> {
       // Replace with your project's Gemini API key or environment configuration.
       const String apiKey = String.fromEnvironment(
         'GEMINI_API_KEY',
-        defaultValue: 'YOUR_GEMINI_API_KEY',
+        defaultValue: 'AQ.Ab8RN6KkjCtOzLWqngmHJauciZcFBcOm0yrBvlw5O_-NEU_A9w',
       );
       final model = GenerativeModel(model: 'gemini-2.5-flash', apiKey: apiKey);
 

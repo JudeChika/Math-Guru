@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:math_guru/features/junior_secondary/jss3/factorisation_quadratic_equation/difference_of_two_squares/difference_of_two_squares_screen.dart';
-import 'package:math_guru/features/junior_secondary/jss3/factorisation_quadratic_equation/quadratic_factorisation/quadratic_factorisation_screen.dart';
-import 'package:math_guru/features/junior_secondary/jss3/substitution_formulae_change/change_of_subject/change_of_subject_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/basic_geometric_theorems_1/angles/angles_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/basic_geometric_theorems_1/elementary_theorems/elementary_theorems_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/basic_geometric_theorems_1/isosceles_equilateral_triangles/isosceles_equilateral_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/basic_geometric_theorems_1/polygons/polygons_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/basic_geometric_theorems_2/congruent_triangles/congruent_triangles_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/basic_geometric_theorems_2/more_elementary_theorems/more_elementary_theorems_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/basic_geometric_theorems_2/quadrilaterals/quadrilaterals_theorems_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/basic_geometrical_constructions/basic_constructions/basic_constructions_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/basic_geometrical_constructions/triangle_constructions/triangle_constructions_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/constructions_quadrilaterals_loci/locus_of_a_point/locus_of_a_point_screen.dart';
@@ -43,6 +47,11 @@ import 'package:math_guru/features/senior_secondary/sss1/number_base_system/comp
 import 'package:math_guru/features/senior_secondary/sss1/number_base_system/decimal_fractions_to_base10/base_fraction_to_base10_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/number_base_system/equations_involving_bases/number_base_equations_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/number_base_system/other_bases_to_base10/other_to_base10_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/plane_shapes_mensuration/arc_length/arc_length_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/plane_shapes_mensuration/areas_and_perimeters/areas_perimeters_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/plane_shapes_mensuration/areas_sectors_segments/areas_sectors_segments_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/plane_shapes_mensuration/perimeters_sectors_segments/perimeters_sectors_segments_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/plane_shapes_mensuration/sector_and_cone/sector_and_cone_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/quadratic_equations/construction_from_roots/quadratic_construction_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/quadratic_equations/difference_of_two_squares/ss1_difference_of_two_squares_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/quadratic_equations/factorisation/ss1_quadratic_factorisation_screen.dart';
@@ -52,6 +61,24 @@ import 'package:math_guru/features/senior_secondary/sss1/sets_1/elements/set_ele
 import 'package:math_guru/features/senior_secondary/sss1/sets_1/set_notation/set_notation_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/sets_2/operations_on_sets/set_operations_screen.dart';
 import 'package:math_guru/features/senior_secondary/sss1/sets_2/venn_diagram_problems/venn_problems_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/solid_shapes_mensuration/compound_solids/compound_solids_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/solid_shapes_mensuration/frustum_surface_volume/frustum_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/solid_shapes_mensuration/surface_areas_of_solids/surface_areas_solids_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/solid_shapes_mensuration/volume_of_solids/volume_solids_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/statistics_1/frequency_tables/frequency_distribution_tables_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/statistics_1/graphical_representation/graphical_representation_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/statistics_1/introduction/statistics_intro_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/statistics_2/frequency_polygons/frequency_polygons_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/statistics_2/pie_chart/pie_chart_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_1/complementary_angles/complementary_angles_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_1/pythagoras_theorem/pythagoras_theorem_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_1/sine_cosine_tangent/sine_cosine_tangent_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_1/solving_right_angled_triangles/solving_right_triangles_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_1/special_angles/special_angles_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_2/allied_angles/allied_angles_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_2/graphs_sine_cosine/graphs_sine_cosine_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_2/introduction/general_angles_intro_screen.dart';
+import 'package:math_guru/features/senior_secondary/sss1/trigonometry_2/ratios_0_to_360/ratios_0_to_360_screen.dart';
 
 import 'logical_reasoning_1/simple_statements/simple_statements_screen.dart';
 import 'logical_reasoning_1/true_false_statements/true_false_statements_screen.dart';
@@ -224,6 +251,99 @@ class Sss1TopicDetailScreen extends StatelessWidget {
     }
     if (subtopic == 'Locus of a point') {
       return LocusOfAPointScreen();
+    }
+    if (subtopic == 'Angles') {
+      return AnglesScreen();
+    }
+    if (subtopic == 'Elementary theorems') {
+      return ElementaryTheoremsScreen();
+    }
+    if (subtopic == 'Polygons') {
+      return PolygonsScreen();
+    }
+    if (subtopic == 'Isosceles and equilateral triangles') {
+      return IsoscelesEquilateralScreen();
+    }
+    if (subtopic == 'Quadrilaterals') {
+      return QuadrilateralsTheoremsScreen();
+    }
+    if (subtopic == 'More elementary theorems') {
+      return MoreElementaryTheoremsScreen();
+    }
+    if (subtopic == 'Congruent triangles') {
+      return CongruentTrianglesScreen();
+    }
+    if (subtopic == 'Intercept') {
+      return CongruentTrianglesScreen();
+    }
+    if (subtopic == 'Sine, cosine and tangent') {
+      return SineCosineTangentScreen();
+    }
+    if (subtopic == 'Complementary angles') {
+      return ComplementaryAnglesScreen();
+    }
+    if (subtopic == 'Solving problems on right-angled triangle') {
+      return SolvingRightTrianglesScreen();
+    }
+    if (subtopic == 'Pythagoras theorem') {
+      return PythagorasTheoremScreen();
+    }
+    if (subtopic == 'Special angles: 45°, 30° and 60°') {
+      return SpecialAnglesScreen();
+    }
+    if (subtopic == 'Introduction') {
+      return GeneralAnglesIntroScreen();
+    }
+    if (subtopic == 'Trigonometrical ratios of angles between 0° and 360°') {
+      return Ratios0To360Screen();
+    }
+    if (subtopic == 'Trigonometrical ratios of allied angles') {
+      return AlliedAnglesScreen();
+    }
+    if (subtopic == 'Graphs of sine and cosine functions') {
+      return GraphsSineCosineScreen();
+    }
+    if (subtopic == 'Areas and perimeters of plane shapes') {
+      return AreasPerimetersScreen();
+    }
+    if (subtopic == 'Length of an arc of a circle') {
+      return ArcLengthScreen();
+    }
+    if (subtopic == 'Perimeters of sectors and segments') {
+      return PerimetersSectorsSegmentsScreen();
+    }
+    if (subtopic == 'Areas of sectors and segments of a circle') {
+      return AreasSectorsSegmentsScreen();
+    }
+    if (subtopic == 'Relationship between the sector of a circle and the surface area of a cone') {
+      return SectorAndConeScreen();
+    }
+    if (subtopic == 'Surface areas of solids') {
+      return SurfaceAreasSolidsScreen();
+    }
+    if (subtopic == 'Volume of solid shapes') {
+      return VolumeSolidsScreen();
+    }
+    if (subtopic == 'Surface area and volume of frustum') {
+      return FrustumScreen();
+    }
+    if (subtopic == 'Surface areas and volumes of compound shapes') {
+      return CompoundSolidsScreen();
+    }
+    if (subtopic == 'Statistics Introduction') {
+      return StatisticsIntroScreen();
+    }
+    if (subtopic == 'Frequency tables') {
+      return FrequencyDisributionTablesScreen();
+    }
+    if (subtopic == 'Graphical representation of data') {
+      return GraphicalRepresentationScreen();
+    }
+    if (subtopic == 'Pie chart') {
+      return PieChartSs1Screen();
+    }
+    if (subtopic == 'Frequency polygons') {
+      return FrequencyPolygonsScreen();
     }
 
 

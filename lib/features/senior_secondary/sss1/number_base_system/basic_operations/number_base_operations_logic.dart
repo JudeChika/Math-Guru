@@ -1,104 +1,155 @@
 import 'dart:math' as math;
+import '../../../../../core/widgets/math_input_kit.dart';
 import 'number_base_operations_models.dart';
 
 class NumberBaseOperationsLogic {
   static const String _digits = '0123456789ABCDEF';
+  static const List<int> supportedBases = [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    12,
+    16,
+  ];
+  static const List<int> tableBases = [2, 3, 4, 5, 6, 7, 8, 9, 12];
 
   // ===========================================================================
-  // CURATED EXAMINATION & PRACTICE PRESETS (No direct textbook page references)
+  // CURATED SS1 & WAEC NUMBER BASE OPERATION PRESETS (Zero page numbers!)
   // ===========================================================================
   static const List<NumberBaseOpPreset> examPresets = [
+    // Mode 0: Addition
     NumberBaseOpPreset(
-      chipLabel: "Binary Addition: 11011₂ + 10110₂",
+      chipLabel: "Binary Addition: 11011₂ + 10110₂ → 110001₂",
       mode: 0,
       operand1: "11011",
       operand2: "10110",
-      baseInput: "2",
+      base: 2,
     ),
     NumberBaseOpPreset(
-      chipLabel: "WAEC 3-Term Base 5 Addition: 234₅ + 143₅ + 312₅",
+      chipLabel: "WAEC 3-Term Base 5: 234₅ + 143₅ + 312₅ → 1244₅",
       mode: 0,
       operand1: "234",
       operand2: "143",
       operand3: "312",
-      baseInput: "5",
+      base: 5,
     ),
     NumberBaseOpPreset(
-      chipLabel: "Octal Addition: 657₈ + 475₈",
+      chipLabel: "Octal Addition: 657₈ + 475₈ → 1354₈",
       mode: 0,
       operand1: "657",
       operand2: "475",
-      baseInput: "8",
+      base: 8,
     ),
     NumberBaseOpPreset(
-      chipLabel: "Binary Subtraction: 10101₂ − 1110₂",
+      chipLabel: "Hex Addition: 2B9₁₆ + 1A8₁₆ → 461₁₆",
+      mode: 0,
+      operand1: "2B9",
+      operand2: "1A8",
+      base: 16,
+    ),
+
+    // Mode 1: Subtraction
+    NumberBaseOpPreset(
+      chipLabel: "Binary Subtraction: 10101₂ − 1110₂ → 111₂",
       mode: 1,
       operand1: "10101",
       operand2: "1110",
-      baseInput: "2",
+      base: 2,
     ),
     NumberBaseOpPreset(
-      chipLabel: "WAEC Base 5 Subtraction: 402₅ − 134₅",
+      chipLabel: "WAEC Cascading Borrow: 402₅ − 134₅ → 213₅",
       mode: 1,
       operand1: "402",
       operand2: "134",
-      baseInput: "5",
+      base: 5,
     ),
     NumberBaseOpPreset(
-      chipLabel: "Octal Subtraction: 703₈ − 256₈",
+      chipLabel: "Octal Subtraction: 703₈ − 256₈ → 425₈",
       mode: 1,
       operand1: "703",
       operand2: "256",
-      baseInput: "8",
+      base: 8,
     ),
+
+    // Mode 2: Multiplication
     NumberBaseOpPreset(
-      chipLabel: "Binary Multiplication: 1101₂ × 101₂",
+      chipLabel: "Binary Mult: 1101₂ × 101₂ → 1000001₂",
       mode: 2,
       operand1: "1101",
       operand2: "101",
-      baseInput: "2",
+      base: 2,
     ),
     NumberBaseOpPreset(
-      chipLabel: "WAEC Base 5 Multiplication: 234₅ × 32₅",
+      chipLabel: "WAEC Base 5 Mult: 234₅ × 32₅ → 14133₅",
       mode: 2,
       operand1: "234",
       operand2: "32",
-      baseInput: "5",
+      base: 5,
     ),
     NumberBaseOpPreset(
-      chipLabel: "Base 8 Multiplication: 47₈ × 35₈",
+      chipLabel: "Base 8 Mult: 47₈ × 35₈ → 2153₈",
       mode: 2,
       operand1: "47",
       operand2: "35",
-      baseInput: "8",
+      base: 8,
     ),
+
+    // Mode 3: Division
     NumberBaseOpPreset(
-      chipLabel: "Binary Division: 110110₂ ÷ 110₂",
+      chipLabel: "Binary Division: 110110₂ ÷ 110₂ → 1001₂",
       mode: 3,
       operand1: "110110",
       operand2: "110",
-      baseInput: "2",
+      base: 2,
     ),
     NumberBaseOpPreset(
-      chipLabel: "WAEC Base 5 Division: 4132₅ ÷ 13₅",
+      chipLabel: "WAEC Base 5 Div: 4132₅ ÷ 13₅ → 233₅ R 1₅",
       mode: 3,
       operand1: "4132",
       operand2: "13",
-      baseInput: "5",
+      base: 5,
     ),
     NumberBaseOpPreset(
-      chipLabel: "Octal Division with Remainder: 653₈ ÷ 5₈",
+      chipLabel: "Octal Division: 653₈ ÷ 5₈ → 125₈ R 2₈",
       mode: 3,
       operand1: "653",
       operand2: "5",
-      baseInput: "8",
+      base: 8,
+    ),
+
+    // Mode 4: Base-b Addition & Multiplication Tables (Cayley Tables)
+    NumberBaseOpPreset(
+      chipLabel: "SS1 Base-5 Addition Table (+)",
+      mode: 4,
+      base: 5,
+      isMultTable: false,
+    ),
+    NumberBaseOpPreset(
+      chipLabel: "WAEC Base-6 Multiplication Table (×)",
+      mode: 4,
+      base: 6,
+      isMultTable: true,
     ),
   ];
 
+  // ===========================================================================
+  // EXACT BIGINT HELPERS (Overflow-free on Web & Mobile!)
+  // ===========================================================================
   static String _validDigitsList(int base) {
     final List<String> allowed = List.generate(base, (int i) => _digits[i]);
     if (allowed.length <= 1) return allowed.join();
     return '${allowed.sublist(0, allowed.length - 1).join(', ')} and ${allowed.last}';
+  }
+
+  static String _digitKeyNote(int base) {
+    if (base <= 10) return '';
+    if (base == 12) return 'Base 12 Digit Key: 0–9, A = 10, B = 11';
+    return 'Base 16 (Hex) Digit Key: 0–9, A = 10, B = 11, C = 12, D = 13, E = 14, F = 15';
   }
 
   static String _stripLeadingZeros(String s) {
@@ -106,29 +157,47 @@ class NumberBaseOperationsLogic {
     return stripped.isEmpty ? '0' : stripped;
   }
 
-  static int _toBase10(String clean, int base) {
-    int total = 0;
+  static BigInt _toBase10(String clean, int base) {
+    BigInt total = BigInt.zero;
+    final BigInt b = BigInt.from(base);
     for (int i = 0; i < clean.length; i++) {
-      total = total * base + _digits.indexOf(clean[i]);
+      total = total * b + BigInt.from(_digits.indexOf(clean[i]));
     }
     return total;
   }
 
-  static String _fromBase10(int value, int base) {
-    if (value == 0) return '0';
+  static String _fromBase10(BigInt value, int base) {
+    if (value == BigInt.zero) return '0';
+    final bool neg = value.isNegative;
+    BigInt cur = value.abs();
+    final BigInt b = BigInt.from(base);
     final List<String> rem = [];
-    int cur = value;
-    while (cur > 0) {
-      rem.add(_digits[cur % base]);
-      cur ~/= base;
+    while (cur > BigInt.zero) {
+      rem.add(_digits[(cur % b).toInt()]);
+      cur ~/= b;
     }
-    return rem.reversed.join();
+    final String res = rem.reversed.join();
+    return neg ? '-$res' : res;
   }
 
   static String _validateOperand(String raw, int base, String label) {
-    final String clean = raw.trim().toUpperCase().replaceAll(' ', '');
+    final String clean = MathInputSanitizer.sanitize(raw)
+        .trim()
+        .toUpperCase()
+        .replaceAll(' ', '')
+        .replaceAll(',', '');
     if (clean.isEmpty) {
       throw FormatException('Please enter $label.');
+    }
+    if (clean.contains('.') || clean.startsWith('-')) {
+      throw FormatException(
+        '$label must be a non-negative whole-number Base $base numeral.',
+      );
+    }
+    if (clean.length > 14) {
+      throw FormatException(
+        'Please keep $label to 14 digits or fewer for clear column alignment.',
+      );
     }
     for (int i = 0; i < clean.length; i++) {
       final String ch = clean[i];
@@ -142,15 +211,105 @@ class NumberBaseOperationsLogic {
     return _stripLeadingZeros(clean);
   }
 
-  /// Helper to format a string of digits spaced into columns inside a LaTeX array row.
-  static String _rowCells(String str, int totalCols, {String prefix = ''}) {
-    final String padded = str.padLeft(totalCols, ' ');
-    final List<String> cells = [prefix];
-    for (int i = 0; i < totalCols; i++) {
-      final String ch = padded[i];
-      cells.add(ch == ' ' ? '' : ch);
+  static String _escTexText(String s) {
+    return s
+        .replaceAll('\\', '')
+        .replaceAll('{', '\\{')
+        .replaceAll('}', '\\}')
+        .replaceAll('&', '\\&')
+        .replaceAll('%', '\\%')
+        .replaceAll('_', '\\_')
+        .replaceAll('#', '\\#')
+        .replaceAll(r'$', '\\\$')
+        .replaceAll('^', '')
+        .replaceAll('~', '');
+  }
+
+  static String _richTitleToLaTeX(String title) {
+    final String cleaned = title
+        .replaceFirst(RegExp(r'^Step\s+\d+\s*:\s*'), '')
+        .replaceFirst(RegExp(r'^Step\s+\d+\s+'), '')
+        .trim();
+
+    final RegExp mathReg = RegExp(r'\$([^$]+)\$');
+    final RegExp symReg = RegExp(r'(→|≈|−|×|÷|=|≠|≤|≥|✓)');
+    final StringBuffer out = StringBuffer();
+    int lastEnd = 0;
+
+    void appendPlainChunk(String rawChunk) {
+      if (rawChunk.isEmpty) return;
+      int p = 0;
+      for (final RegExpMatch sm in symReg.allMatches(rawChunk)) {
+        if (sm.start > p) {
+          final String sub = rawChunk.substring(p, sm.start);
+          if (sub.isNotEmpty) out.write('\\text{${_escTexText(sub)}}');
+        }
+        switch (sm.group(0)) {
+          case '→':
+            out.write(' \\to ');
+            break;
+          case '≈':
+            out.write(' \\approx ');
+            break;
+          case '−':
+            out.write('-');
+            break;
+          case '×':
+            out.write(' \\times ');
+            break;
+          case '÷':
+            out.write(' \\div ');
+            break;
+          case '=':
+            out.write(' = ');
+            break;
+          case '≠':
+            out.write(' \\neq ');
+            break;
+          case '≤':
+            out.write(' \\le ');
+            break;
+          case '≥':
+            out.write(' \\ge ');
+            break;
+          case '✓':
+            out.write(' \\checkmark ');
+            break;
+        }
+        p = sm.end;
+      }
+      if (p < rawChunk.length) {
+        final String tail = rawChunk.substring(p);
+        if (tail.isNotEmpty) out.write('\\text{${_escTexText(tail)}}');
+      }
     }
-    return cells.join(' & ');
+
+    for (final RegExpMatch m in mathReg.allMatches(cleaned)) {
+      if (m.start > lastEnd) {
+        appendPlainChunk(cleaned.substring(lastEnd, m.start));
+      }
+      final String expr = m.group(1)!.trim();
+      if (expr.isNotEmpty) out.write(expr);
+      lastEnd = m.end;
+    }
+    if (lastEnd < cleaned.length) {
+      appendPlainChunk(cleaned.substring(lastEnd));
+    }
+    return out.toString();
+  }
+
+  static List<String> _buildProtocol(
+      String headerTex,
+      List<NumberBaseOpStep> steps,
+      List<String> summaryLines,
+      ) {
+    return [
+      headerTex,
+      for (final st in steps)
+        '${st.stepNumber}. \\; ${_richTitleToLaTeX(st.title)}',
+      '',
+      ...summaryLines,
+    ];
   }
 
   // ===========================================================================
@@ -161,13 +320,24 @@ class NumberBaseOperationsLogic {
     required String operand1Str,
     required String operand2Str,
     String operand3Str = '',
-    required String baseStr,
+    required int base,
+    bool isMultTable = false,
+    int tableRow = 2,
+    int tableCol = 3,
   }) {
     try {
-      final int? base = int.tryParse(baseStr.trim());
-      if (base == null || base < 2 || base > 16) {
+      if (base < 2 || base > 16 || base == 10) {
         throw const FormatException(
-          'Please enter a valid number base between 2 and 16.',
+          'Please select a number base between 2 and 16 (excluding 10).',
+        );
+      }
+
+      if (mode == 4) {
+        return _solveCayleyTable(
+          base: base.clamp(2, 12),
+          isMult: isMultTable,
+          spotR: tableRow,
+          spotC: tableCol,
         );
       }
 
@@ -199,7 +369,7 @@ class NumberBaseOperationsLogic {
   }
 
   // ===========================================================================
-  // MODE 0: ADDITION IN BASE b (DIRECT COLUMN WORKING + BASE 10 VERIFICATION)
+  // MODE 0: ADDITION IN BASE b (EXACT CARRY PLACEMENT ABOVE col + 1!)
   // ===========================================================================
   static NumberBaseOpResult _solveAddition(List<String> operands, int base) {
     final int maxLen =
@@ -208,7 +378,10 @@ class NumberBaseOperationsLogic {
     final List<String> resultDigitsRev = [];
     final List<String> carryNotesLaTeX = [];
     final List<String> carryNotesPlain = [];
-    final List<int> carriesForTable = List<int>.filled(maxLen + 1, 0);
+
+    // Store carries indexed by column from right: carryIntoCol[k] is the carry
+    // entering column k (0 = units, 1 = b^1, ..., maxLen = overflow column!)
+    final List<int> carryIntoCol = List<int>.filled(maxLen + 1, 0);
 
     int carry = 0;
     for (int col = 0; col < maxLen; col++) {
@@ -224,280 +397,298 @@ class NumberBaseOperationsLogic {
       final String writeChar = _digits[writeDigit];
 
       final List<String> addParts = colVals.map((v) => '$v').toList();
-      if (carry > 0) addParts.add('$carry \\; (\\text{carry})');
+      if (carry > 0) addParts.add('${carry}_{\\text{carry}}');
 
       final String divExplainLaTeX = sum >= base
-          ? " \\implies $sum \\div $base = \\mathbf{$nextCarry} \\text{ rem } \\mathbf{$writeDigit}${writeDigit >= 10 ? ' ($writeChar)' : ''} \\; (\\text{write } \\mathbf{$writeChar}, \\text{ carry } \\mathbf{$nextCarry})"
-          : " \\; (< $base, \\text{ write } \\mathbf{$writeChar}, \\text{ carry } 0)";
-      final String divExplainPlain = sum >= base
-          ? " -> $sum ÷ $base = $nextCarry rem $writeDigit (write $writeChar, carry $nextCarry)"
-          : " (< $base, write $writeChar, carry 0)";
+          ? ' \\implies $sum \\div $base = \\mathbf{$nextCarry} \\text{ R } \\mathbf{$writeDigit}${writeDigit >= 10 ? " ($writeChar)" : ""}'
+          : ' \\; (< $base \\implies \\text{write } \\mathbf{$writeChar}, \\text{ carry } 0)';
 
       carryNotesLaTeX.add(
-        "\\bullet \\text{ Column ${col + 1} (right-to-left): } ${addParts.join(' + ')} = $sum$divExplainLaTeX",
+        '\\text{Col ${col + 1}: } ${addParts.join(" + ")} = $sum$divExplainLaTeX',
       );
       carryNotesPlain.add(
-        "• Column ${col + 1}: ${colVals.join(' + ')}${carry > 0 ? ' + $carry (carry)' : ''} = $sum$divExplainPlain",
+        '• **Column ${col + 1} (from right):** **\$${colVals.join(" + ")}${carry > 0 ? " + $carry" : ""} = $sum\$** → ${sum >= base ? 'divide by $base = **$nextCarry R $writeChar** (write **$writeChar**, carry **$nextCarry** left)' : 'write **$writeChar**, carry **0**'}.',
       );
 
       resultDigitsRev.add(writeChar);
       carry = nextCarry;
-      carriesForTable[maxLen - 1 - col] = nextCarry;
+      // FIX: Place nextCarry strictly above column `col + 1` (one column LEFT!)
+      carryIntoCol[col + 1] = nextCarry;
     }
 
     if (carry > 0) {
       final String carryChar = _digits[carry];
       resultDigitsRev.add(carryChar);
       carryNotesLaTeX.add(
-        "\\bullet \\text{ Final carry: write down } \\mathbf{$carryChar} \\text{ in the leftmost column.}",
+        '\\text{Final Carry Left: write down } \\mathbf{$carryChar}',
       );
-      carryNotesPlain.add("• Final carry: write down $carryChar on the left.");
+      carryNotesPlain.add(
+        '• **Final Overflow Carry:** Write **\$$carryChar\$** in the new leftmost column!',
+      );
     }
 
     final String sumBaseB = resultDigitsRev.reversed.join();
-
-    // Column Arithmetic Visual Layout in LaTeX
     final int totalCols = math.max(maxLen, sumBaseB.length);
-    final String colSpec = 'c${List.filled(totalCols, 'c').join()}';
-    final StringBuffer tableSb = StringBuffer();
-    tableSb.write("\\begin{array}{$colSpec} ");
 
-    // Carry row
-    final List<String> carryRow = ['\\text{\\scriptsize Carry}'];
-    for (int i = 0; i < totalCols; i++) {
-      final int offset = i - (totalCols - maxLen);
-      final int cVal =
-      (offset >= 0 && offset < carriesForTable.length) ? carriesForTable[offset] : 0;
-      carryRow.add(cVal > 0 ? '\\mathbf{\\scriptsize $cVal}' : '');
+    // Map `carryIntoCol` cleanly into left-to-right canvas array of length `totalCols`
+    final List<int> carryAboveCols = List<int>.filled(totalCols, 0);
+    for (int colFromRight = 0; colFromRight < totalCols; colFromRight++) {
+      final int leftIdx = totalCols - 1 - colFromRight;
+      if (colFromRight < carryIntoCol.length) {
+        carryAboveCols[leftIdx] = carryIntoCol[colFromRight];
+      }
     }
-    tableSb.write("${carryRow.join(' & ')} \\\\ ");
 
-    for (int r = 0; r < operands.length; r++) {
-      final String prefix = r == operands.length - 1 ? '+' : '';
-      tableSb.write("${_rowCells(operands[r], totalCols, prefix: prefix)} \\\\ ");
-    }
-    tableSb.write("\\hline ");
-    tableSb.write(
-        "${_rowCells(sumBaseB, totalCols, prefix: '\\text{Base } $base:')} \\\\ \\hline \\end{array}");
-    final String columnLayoutLaTeX = tableSb.toString();
-
-    // Base 10 Cross-Check
-    final List<int> b10Vals = operands.map((o) => _toBase10(o, base)).toList();
-    final int b10Sum = b10Vals.fold(0, (a, b) => a + b);
-    final String exprLaTeX = operands.map((o) => "${o}_{$base}").join(' + ');
-
-    final List<String> verifyLinesLaTeX = [
-      for (int i = 0; i < operands.length; i++)
-        "\\bullet \\; ${operands[i]}_{$base} = ${b10Vals[i]}_{10}",
-      "\\text{Add in Base 10: } ${b10Vals.join(' + ')} = \\mathbf{${b10Sum}_{10}}",
-      "\\text{Convert } ${b10Sum}_{10} \\text{ back to Base $base: } \\mathbf{${sumBaseB}_{$base}} \\quad \\checkmark",
-    ];
-
-    final List<String> workings = [
-      "\\textbf{Problem: Evaluate } $exprLaTeX",
-      "",
-      "\\textbf{METHOD 1: Direct Column-by-Column Addition in Base $base}",
-      columnLayoutLaTeX,
-      ...carryNotesLaTeX,
-      "\\therefore \\; $exprLaTeX = \\mathbf{${sumBaseB}_{$base}}",
-      "",
-      "\\textbf{METHOD 2: Cross-Check Verification via Base 10}",
-      ...verifyLinesLaTeX,
-    ];
+    // Exact BigInt Base 10 Cross-Check
+    final List<BigInt> b10Vals =
+    operands.map((o) => _toBase10(o, base)).toList();
+    final BigInt b10Sum = b10Vals.fold(BigInt.zero, (a, b) => a + b);
+    final String exprLaTeX = operands.map((o) => '${o}_{$base}').join(' + ');
 
     final List<NumberBaseOpStep> steps = [
       NumberBaseOpStep(
-        title: "Step 1: Align the Numbers by Place Value (Right-Aligned)",
+        stepNumber: 1,
+        ruleUsed: 'Base-$base Carry Rule: Divide Any Column Sum ≥ $base by $base',
+        title: 'Step 1: Right-Align All ${operands.length} Operands in Base **$base**!',
         description:
-        "• Write the numbers one under another so their rightmost digits (units column) line up.\n"
-            "• Remember: in Base $base, whenever a column sum reaches $base or more, divide by $base — write down the remainder and carry the quotient to the next column left.",
-        mathLinesLaTeX: [columnLayoutLaTeX],
+        '• Align the rightmost digits (units column **\$$base^0\$**) vertically.\n'
+            '• Whenever a column total reaches **$base** or higher, divide by **$base**: write down the **remainder** and place the **quotient (carry)** above the **next column to the left**!',
+        mathLinesLaTeX: [exprLaTeX],
+        isRuleRecall: true,
       ),
       NumberBaseOpStep(
-        title: "Step 2: Add Column by Column from Right to Left",
+        stepNumber: 2,
+        ruleUsed: 'Add Column-by-Column From Right to Left',
+        title: 'Step 2: Execute All $maxLen Column Addition(s) in Base **$base** → **\$${sumBaseB}_{$base}\$**!',
         description: carryNotesPlain.join('\n'),
         mathLinesLaTeX: carryNotesLaTeX,
       ),
       NumberBaseOpStep(
-        title: "Step 3: Verify the Answer by Converting Through Base 10",
+        stepNumber: 3,
+        ruleUsed: 'Cross-Check Verification Through Base 10',
+        title: 'Step 3: Verify via Base 10 → \$${b10Vals.join(" + ")} = ${b10Sum}_{10} = ${sumBaseB}_{$base}\$ ✓!',
         description:
-        "• Convert each number to Base 10, add them (\${${b10Vals.join(' + ')} = ${b10Sum}_{10}}\$), and confirm that \$${b10Sum}_{10}\$ equals \$${sumBaseB}_{$base}\$.",
-        mathLinesLaTeX: verifyLinesLaTeX,
+        '• Converting each term to Base 10: ${List.generate(operands.length, (i) => '**\$${operands[i]}_{$base} = ${b10Vals[i]}_{10}\$**').join(', ')}.\n'
+            '• Summing gives **\$${b10Sum}_{10}\$**, which converts back to **\$\\mathbf{${sumBaseB}_{$base}}\$** identically ✓!',
+        mathLinesLaTeX: [
+          '${b10Vals.join(" + ")} = \\mathbf{${b10Sum}_{10}} = \\mathbf{${sumBaseB}_{$base}} \\; \\checkmark',
+        ],
       ),
     ];
 
+    final String hTex =
+        '\\textbf{Base-$base Addition: } $exprLaTeX = \\mathbf{${sumBaseB}_{$base}}';
     return NumberBaseOpResult(
       mode: 0,
+      ruleRecallTitle: 'Base-$base Addition Rule: Carry Every Complete Group of $base to the Left!',
+      ruleRecallBody:
+      'Unlike Base 10 (where you carry tens), in **Base $base** you divide any column sum **\$\\ge $base\$** by **$base** — writing the **remainder** and carrying the **quotient** to the column immediately on the left!',
+      digitKeyNote: _digitKeyNote(base),
       finalAnswersLaTeX: {
-        "Expression": exprLaTeX,
-        "Base 10 Check": "${b10Sum}_{10}",
-        "Final Answer (Base $base)": "\\mathbf{${sumBaseB}_{$base}}",
+        'Expression': exprLaTeX,
+        'Base 10 Check': '${b10Sum}_{10}',
+        'Sum (Base $base)': '\\mathbf{${sumBaseB}_{$base}}',
       },
-      workingsLaTeX: workings,
+      workingsLaTeX: _buildProtocol(hTex, steps, [
+        '\\therefore \\; $exprLaTeX = \\mathbf{${sumBaseB}_{$base}}',
+      ]),
       steps: steps,
       canvasData: NumberBaseOpCanvasData(
-        headerLaTeX: "\\text{Base-$base Addition: } $exprLaTeX",
+        totalSteps: steps.length,
+        visualKind: NumberBaseOpVisualKind.additionColumnBoard,
+        base: base,
+        operatorSym: '+',
+        addendRows: operands,
+        carryAboveCols: carryAboveCols,
+        resultDigits: sumBaseB,
+        setupHighlightSteps: const [1],
+        workHighlightSteps: const [2],
+        resultHighlightSteps: const [3],
+        headerLaTeX: hTex,
         subHeaderLaTeX:
-        "\\text{Rule: Divide any column sum } \\ge $base \\text{ by } $base \\text{ (write remainder, carry quotient)}",
-        card1Title: "Number Base",
-        card1LaTeX: "\\text{Base } $base",
-        card2Title: "Base 10 Equivalent",
-        card2LaTeX: "${b10Sum}_{10}",
-        card3Title: "Sum (Base $base)",
-        card3LaTeX: "\\mathbf{${sumBaseB}_{$base}}",
-        mainBoxLaTeX: columnLayoutLaTeX,
+        '\\text{Carry Rule: Sum } \\ge $base \\implies \\text{write remainder, carry quotient left}',
+        card1Title: 'Working Base',
+        card1LaTeX: '\\text{Base } $base',
+        card2Title: 'Base 10 Check',
+        card2LaTeX: '${b10Sum}_{10}',
+        card3Title: 'Base-$base Sum',
+        card3LaTeX: '\\mathbf{${sumBaseB}_{$base}}',
         bottomSummaryLaTeX:
-        "\\therefore \\; $exprLaTeX = \\mathbf{${sumBaseB}_{$base}} \\quad (\\text{Verified } \\checkmark)",
+        '\\therefore \\; $exprLaTeX = \\mathbf{${sumBaseB}_{$base}} \\quad (\\text{Verified } \\checkmark)',
       ),
     );
   }
 
   // ===========================================================================
-  // MODE 1: SUBTRACTION IN BASE b (EXPLICIT BORROWING OF SIZE b)
+  // MODE 1: SUBTRACTION IN BASE b (VISUAL CROSSED-OUT BORROWING + SIGN FLIP!)
   // ===========================================================================
   static NumberBaseOpResult _solveSubtraction(
       String op1, String op2, int base) {
-    final int v1 = _toBase10(op1, base);
-    final int v2 = _toBase10(op2, base);
+    final BigInt v1 = _toBase10(op1, base);
+    final BigInt v2 = _toBase10(op2, base);
+    final bool isNeg = v1 < v2;
 
-    if (v1 < v2) {
-      throw FormatException(
-        'For standard column subtraction, the first number (${op1}_$base = $v1) must be greater than or equal to the second number (${op2}_$base = $v2).',
-      );
-    }
+    // If op1 < op2, compute -(op2 - op1) cleanly with an explicit sign-flip explanation!
+    final String bigOp = isNeg ? op2 : op1;
+    final String smallOp = isNeg ? op1 : op2;
 
-    final int maxLen = math.max(op1.length, op2.length);
-    final List<int> top = op1
+    final int maxLen = math.max(bigOp.length, smallOp.length);
+    final List<int> origTop = bigOp
         .padLeft(maxLen, '0')
         .split('')
         .map((c) => _digits.indexOf(c))
         .toList();
-    final List<int> bot = op2
+    final List<int> workTop = List<int>.from(origTop);
+    final List<int> bot = smallOp
         .padLeft(maxLen, '0')
         .split('')
         .map((c) => _digits.indexOf(c))
         .toList();
 
-    final List<String> resRev = [];
+    final List<bool> lentFlag = List<bool>.filled(maxLen, false);
+    final List<bool> borrowedFlag = List<bool>.filled(maxLen, false);
+    final List<int> effectiveTop = List<int>.from(origTop);
+    final List<String> resDigits = List<String>.filled(maxLen, '0');
     final List<String> colNotesLaTeX = [];
     final List<String> colNotesPlain = [];
 
     for (int col = 0; col < maxLen; col++) {
       final int idx = maxLen - 1 - col;
-      int t = top[idx];
+      final int t = workTop[idx];
       final int b = bot[idx];
 
       if (t < b) {
-        // Borrow 1 group of size `base` from the nearest non-zero column to the left
         int borrowIdx = idx - 1;
-        while (borrowIdx >= 0 && top[borrowIdx] == 0) {
-          top[borrowIdx] = base - 1;
+        while (borrowIdx >= 0 && workTop[borrowIdx] == 0) {
+          workTop[borrowIdx] = base - 1;
+          lentFlag[borrowIdx] = true;
+          borrowedFlag[borrowIdx] = true;
+          effectiveTop[borrowIdx] = base - 1;
           borrowIdx--;
         }
-        top[borrowIdx] -= 1;
+        workTop[borrowIdx] -= 1;
+        lentFlag[borrowIdx] = true;
+        effectiveTop[borrowIdx] = workTop[borrowIdx];
+
         final int newTop = t + base;
+        effectiveTop[idx] = newTop;
+        borrowedFlag[idx] = true;
+
         final int diff = newTop - b;
         final String diffChar = _digits[diff];
-        resRev.add(diffChar);
+        resDigits[idx] = diffChar;
 
         final bool cascaded = borrowIdx < idx - 1;
-        final String cascadeNote = cascaded
-            ? " \\; (\\text{cascading borrow across } 0\\text{s})"
-            : "";
-
         colNotesLaTeX.add(
-          "\\bullet \\text{ Column ${col + 1}: } $t < $b \\implies \\text{borrow } 1 \\text{ group of } $base$cascadeNote: \\; ($t + $base) - $b = $newTop - $b = \\mathbf{$diff}${diff >= 10 ? ' ($diffChar)' : ''}",
+          '\\text{Col ${col + 1}: } $t < $b \\implies \\text{borrow } +$base${cascaded ? " \\; (\\text{across } 0)" : ""}: \\; ($t + $base) - $b = $newTop - $b = \\mathbf{$diffChar}',
         );
         colNotesPlain.add(
-          "• Column ${col + 1}: Since $t < $b, borrow 1 group of $base from the left -> ($t + $base) − $b = $newTop − $b = $diff (write $diffChar).",
+          '• **Column ${col + 1}:** Since **\$$t < $b\$**, borrow **1 group of $base**${cascaded ? ' (cascading across 0)' : ''} → **\$($t + $base) - $b = $newTop - $b = \\mathbf{$diffChar}\$**.',
         );
       } else {
+        effectiveTop[idx] = t;
         final int diff = t - b;
         final String diffChar = _digits[diff];
-        resRev.add(diffChar);
+        resDigits[idx] = diffChar;
         colNotesLaTeX.add(
-          "\\bullet \\text{ Column ${col + 1}: } $t - $b = \\mathbf{$diff}${diff >= 10 ? ' ($diffChar)' : ''}",
+          '\\text{Col ${col + 1}: } $t - $b = \\mathbf{$diffChar}',
         );
         colNotesPlain.add(
-          "• Column ${col + 1}: $t − $b = $diff (write $diffChar).",
+          '• **Column ${col + 1}:** **\$$t - $b = \\mathbf{$diffChar}\$**.',
         );
       }
     }
 
-    final String diffBaseB = _stripLeadingZeros(resRev.reversed.join());
-    final int b10Diff = v1 - v2;
-
-    // Column Visual Layout
-    final String colSpec = 'c${List.filled(maxLen, 'c').join()}';
-    final String columnLayoutLaTeX =
-        "\\begin{array}{$colSpec} "
-        "${_rowCells(op1, maxLen)} \\\\ "
-        "${_rowCells(op2, maxLen, prefix: '-')} \\\\ "
-        "\\hline "
-        "${_rowCells(diffBaseB, maxLen, prefix: '\\text{Base } $base:')} \\\\ "
-        "\\hline \\end{array}";
-
-    final List<String> verifyLinesLaTeX = [
-      "\\bullet \\; ${op1}_{$base} = ${v1}_{10}, \\quad ${op2}_{$base} = ${v2}_{10}",
-      "\\text{Subtract in Base 10: } $v1 - $v2 = \\mathbf{${b10Diff}_{10}}",
-      "\\text{Convert } ${b10Diff}_{10} \\text{ back to Base $base: } \\mathbf{${diffBaseB}_{$base}} \\quad \\checkmark",
+    final List<SubtractionColumnState> subCols = [
+      for (int i = 0; i < maxLen; i++)
+        SubtractionColumnState(
+          colFromLeft: i,
+          originalTopSym: _digits[origTop[i]],
+          originalTopVal: origTop[i],
+          effectiveTopVal: effectiveTop[i],
+          wasLender: lentFlag[i],
+          receivedBorrow: borrowedFlag[i],
+          bottomSym: _digits[bot[i]],
+          resultSym: resDigits[i],
+        ),
     ];
 
-    final List<String> workings = [
-      "\\textbf{Problem: Evaluate } ${op1}_{$base} - ${op2}_{$base}",
-      "",
-      "\\textbf{METHOD 1: Direct Column Subtraction in Base $base}",
-      columnLayoutLaTeX,
-      ...colNotesLaTeX,
-      "\\therefore \\; ${op1}_{$base} - ${op2}_{$base} = \\mathbf{${diffBaseB}_{$base}}",
-      "",
-      "\\textbf{METHOD 2: Cross-Check Verification via Base 10}",
-      ...verifyLinesLaTeX,
-    ];
+    final String magDiffBaseB = _stripLeadingZeros(resDigits.join());
+    final String finalDiffBaseB = isNeg ? '-$magDiffBaseB' : magDiffBaseB;
+    final BigInt b10Diff = v1 - v2;
 
     final List<NumberBaseOpStep> steps = [
       NumberBaseOpStep(
-        title: "Step 1: Align Both Numbers & Recall the Base-$base Borrowing Rule",
+        stepNumber: 1,
+        ruleUsed: 'Base-$base Borrowing Rule: Borrowing 1 Adds +$base (Not +10!)',
+        title: isNeg
+            ? 'Step 1: Since \$${op1}_{$base} < ${op2}_{$base}\$, Compute \$-(${op2}_{$base} - ${op1}_{$base})\$ Using Base-$base Borrowing!'
+            : 'Step 1: Right-Align \$${op1}_{$base} - ${op2}_{$base}\$ & Recall That Borrowing 1 Adds **+$base**!',
         description:
-        "• Whenever a top digit is smaller than the bottom digit in Base $base, borrow 1 from the next column on the left.\n"
-            "• That borrowed 1 is worth $base (not 10!) in the current column.",
-        mathLinesLaTeX: [columnLayoutLaTeX],
+        '${isNeg ? '• Because **\$${op1}_{$base} (${v1}_{10}) < ${op2}_{$base} (${v2}_{10})\$**, subtract the smaller from the larger and attach a negative sign at the end.\n' : ''}'
+            '• Whenever a top digit is smaller than the bottom digit, borrow **1** from the next non-zero column to the left — worth **+$base** in the current column!',
+        mathLinesLaTeX: ['${op1}_{$base} - ${op2}_{$base}'],
+        isRuleRecall: true,
       ),
       NumberBaseOpStep(
-        title: "Step 2: Subtract Column by Column from Right to Left",
+        stepNumber: 2,
+        ruleUsed: 'Subtract Column-by-Column From Right to Left',
+        title: 'Step 2: Apply Regrouping & Subtract Every Column → **\$${finalDiffBaseB}_{$base}\$**!',
         description: colNotesPlain.join('\n'),
         mathLinesLaTeX: colNotesLaTeX,
       ),
       NumberBaseOpStep(
-        title: "Step 3: Verify via Base 10",
+        stepNumber: 3,
+        ruleUsed: 'Verify via Base 10 & Reverse Addition Check',
+        title: 'Step 3: Verify via Base 10 → \$$v1 - $v2 = ${b10Diff}_{10} = ${finalDiffBaseB}_{$base}\$ ✓!',
         description:
-        "• Convert both operands to Base 10 (\$$v1 - $v2 = ${b10Diff}_{10}\$) and confirm that \$${b10Diff}_{10}\$ converts back to \$${diffBaseB}_{$base}\$.",
-        mathLinesLaTeX: verifyLinesLaTeX,
+        '• **Base 10 Check:** **\$${op1}_{$base} = ${v1}_{10}\$**, **\$${op2}_{$base} = ${v2}_{10}\$** → **\$$v1 - $v2 = \\mathbf{${b10Diff}_{10}}\$**.\n'
+            '• Converting **\$${b10Diff}_{10}\$** back to Base **$base** yields **\$\\mathbf{${finalDiffBaseB}_{$base}}\$** ✓!',
+        mathLinesLaTeX: [
+          '$v1 - $v2 = \\mathbf{${b10Diff}_{10}} = \\mathbf{${finalDiffBaseB}_{$base}} \\; \\checkmark',
+        ],
       ),
     ];
 
+    final String hTex =
+        '\\textbf{Base-$base Subtraction: } ${op1}_{$base} - ${op2}_{$base} = \\mathbf{${finalDiffBaseB}_{$base}}';
     return NumberBaseOpResult(
       mode: 1,
+      ruleRecallTitle: 'Base-$base Borrowing Guardrail: Borrowed "1" = +$base (NEVER +10!)',
+      ruleRecallBody:
+      'When borrowing across a **0** in Base **$base**, that **0** becomes **${base - 1}** (just as 0 becomes 9 in Base 10!), and the receiving column gains **+$base**!',
+      digitKeyNote: _digitKeyNote(base),
       finalAnswersLaTeX: {
-        "Expression": "${op1}_{$base} - ${op2}_{$base}",
-        "Base 10 Check": "$v1 - $v2 = ${b10Diff}_{10}",
-        "Final Answer (Base $base)": "\\mathbf{${diffBaseB}_{$base}}",
+        'Expression': '${op1}_{$base} - ${op2}_{$base}',
+        'Base 10 Check': '$v1 - $v2 = ${b10Diff}_{10}',
+        'Difference (Base $base)': '\\mathbf{${finalDiffBaseB}_{$base}}',
       },
-      workingsLaTeX: workings,
+      workingsLaTeX: _buildProtocol(hTex, steps, [
+        '\\therefore \\; ${op1}_{$base} - ${op2}_{$base} = \\mathbf{${finalDiffBaseB}_{$base}}',
+      ]),
       steps: steps,
       canvasData: NumberBaseOpCanvasData(
-        headerLaTeX: "\\text{Base-$base Subtraction: } ${op1}_{$base} - ${op2}_{$base}",
+        totalSteps: steps.length,
+        visualKind: NumberBaseOpVisualKind.subtractionBorrowBoard,
+        base: base,
+        operatorSym: '−',
+        subColumns: subCols,
+        isNegativeResult: isNeg,
+        resultDigits: finalDiffBaseB,
+        setupHighlightSteps: const [1],
+        workHighlightSteps: const [2],
+        resultHighlightSteps: const [3],
+        headerLaTeX: hTex,
         subHeaderLaTeX:
-        "\\text{Rule: Borrowing } 1 \\text{ from the next column adds } +$base \\text{ to the current column}",
-        card1Title: "Top Number",
-        card1LaTeX: "${op1}_{$base}",
-        card2Title: "Subtracted",
-        card2LaTeX: "${op2}_{$base}",
-        card3Title: "Difference",
-        card3LaTeX: "\\mathbf{${diffBaseB}_{$base}}",
-        mainBoxLaTeX: columnLayoutLaTeX,
+        '\\text{Crossed-out red digits show lending } (-1) \\text{ and teal badges show borrowed } (+$base)',
+        card1Title: 'Minuend',
+        card1LaTeX: '${op1}_{$base}',
+        card2Title: 'Subtrahend',
+        card2LaTeX: '${op2}_{$base}',
+        card3Title: 'Difference',
+        card3LaTeX: '\\mathbf{${finalDiffBaseB}_{$base}}',
         bottomSummaryLaTeX:
-        "\\therefore \\; ${op1}_{$base} - ${op2}_{$base} = \\mathbf{${diffBaseB}_{$base}} \\quad (\\text{Verified } \\checkmark)",
+        '\\therefore \\; ${op1}_{$base} - ${op2}_{$base} = \\mathbf{${finalDiffBaseB}_{$base}} \\quad (\\text{Verified } \\checkmark)',
       ),
     );
   }
@@ -507,289 +698,387 @@ class NumberBaseOperationsLogic {
   // ===========================================================================
   static NumberBaseOpResult _solveMultiplication(
       String op1, String op2, int base) {
-    final int v1 = _toBase10(op1, base);
-    final int v2 = _toBase10(op2, base);
-    final int prodB10 = v1 * v2;
+    final BigInt v1 = _toBase10(op1, base);
+    final BigInt v2 = _toBase10(op2, base);
+    final BigInt prodB10 = v1 * v2;
     final String finalProdBaseB = _fromBase10(prodB10, base);
 
-    final List<String> partialProductStrings = [];
-    final List<String> partialWorkingsLaTeX = [];
-    final List<String> partialWorkingsPlain = [];
+    final List<String> partialRows = [];
+    final List<String> partialLaTeX = [];
+    final List<String> partialPlain = [];
 
     for (int i = 0; i < op2.length; i++) {
-      final int multiplierDigit = _digits.indexOf(op2[op2.length - 1 - i]);
-      final String multChar = _digits[multiplierDigit];
+      final int multD = _digits.indexOf(op2[op2.length - 1 - i]);
+      final String multSym = _digits[multD];
 
-      // Multiply op1 by single digit `multiplierDigit` in Base `base`
       int carry = 0;
-      final List<String> rowDigitsRev = [];
-      final List<String> digitStepsLaTeX = [];
+      final List<String> rowRev = [];
+      final List<String> digitDetails = [];
+
+      if (multD == 0) {
+        final String zeros = '0' * (op1.length + i);
+        partialRows.add(zeros);
+        partialLaTeX.add(
+          '\\text{Row ${i + 1} } (\\times 0): \\; \\mathbf{${"0" * op1.length}}${i > 0 ? "\\text{ shifted } $i" : ""} = \\mathbf{0_{$base}}',
+        );
+        partialPlain.add(
+          '• **Row ${i + 1} (× 0):** Multiplying by **0** produces a zero placeholder row (**0**).',
+        );
+        continue;
+      }
 
       for (int j = op1.length - 1; j >= 0; j--) {
-        final int topDigit = _digits.indexOf(op1[j]);
-        final int p = topDigit * multiplierDigit + carry;
+        final int topD = _digits.indexOf(op1[j]);
+        final int p = topD * multD + carry;
         final int writeD = p % base;
         final int nextCarry = p ~/ base;
-        rowDigitsRev.add(_digits[writeD]);
-        digitStepsLaTeX.add(
-          "$topDigit \\times $multiplierDigit${carry > 0 ? ' + $carry' : ''} = $p \\; (\\text{write } ${_digits[writeD]}, \\text{ carry } $nextCarry)",
+        rowRev.add(_digits[writeD]);
+        digitDetails.add(
+          '$topD \\times $multD${carry > 0 ? " + $carry" : ""} = $p \\; (\\text{write } ${_digits[writeD]}, \\text{ c } $nextCarry)',
         );
         carry = nextCarry;
       }
-      if (carry > 0) {
-        rowDigitsRev.add(_digits[carry]);
-      }
+      if (carry > 0) rowRev.add(_digits[carry]);
 
-      final String rawRow = _stripLeadingZeros(rowDigitsRev.reversed.join());
-      final String shiftedRow =
-      rawRow == '0' ? '0' : '$rawRow${'0' * i}';
-      partialProductStrings.add(shiftedRow);
+      final String rawRow = _stripLeadingZeros(rowRev.reversed.join());
+      final String shiftedRow = rawRow == '0' ? '0' : '$rawRow${'0' * i}';
+      partialRows.add(shiftedRow);
 
-      partialWorkingsLaTeX.add(
-        "\\bullet \\text{ Row ${i + 1} (multiply } ${op1}_{$base} \\text{ by } $multChar${i > 0 ? ', shift left $i place${i > 1 ? 's' : ''}' : ''}\\text{): } \\mathbf{${shiftedRow}_{$base}}",
+      partialLaTeX.add(
+        '\\text{Row ${i + 1} } (${op1}_{$base} \\times $multSym${i > 0 ? ", \\text{ shift } $i" : ""}): \\; \\mathbf{${shiftedRow}_{$base}}',
       );
-      partialWorkingsLaTeX.add(
-        "\\quad \\text{\\scriptsize Details: } ${digitStepsLaTeX.join('; \\; ')}",
-      );
-      partialWorkingsPlain.add(
-        "• Partial Product ${i + 1}: \$${op1}_{$base} \\times $multChar\$${i > 0 ? ' (shifted by $i zero${i > 1 ? 's' : ''})' : ''} = \$${shiftedRow}_{$base}\$.",
+      partialLaTeX.add('\\quad \\text{\\scriptsize ${digitDetails.join("; \\; ")}}');
+      partialPlain.add(
+        '• **Row ${i + 1} (\$${op1}_{$base} \\times $multSym\$${i > 0 ? ", shifted $i place${i > 1 ? "s" : ""}" : ""}):** **\$\\mathbf{${shiftedRow}_{$base}}\$**.',
       );
     }
-
-    // Build Visual Multiplication Column Table
-    final int totalCols = math.max(
-      finalProdBaseB.length,
-      math.max(op1.length, op2.length),
-    );
-    final String colSpec = 'c${List.filled(totalCols, 'c').join()}';
-    final StringBuffer tableSb = StringBuffer();
-    tableSb.write("\\begin{array}{$colSpec} ");
-    tableSb.write("${_rowCells(op1, totalCols)} \\\\ ");
-    tableSb.write("${_rowCells(op2, totalCols, prefix: '\\times')} \\\\ ");
-    tableSb.write("\\hline ");
-    if (partialProductStrings.length > 1) {
-      for (int r = 0; r < partialProductStrings.length; r++) {
-        final String pre = r == partialProductStrings.length - 1 ? '+' : '';
-        tableSb.write(
-            "${_rowCells(partialProductStrings[r], totalCols, prefix: pre)} \\\\ ");
-      }
-      tableSb.write("\\hline ");
-    }
-    tableSb.write(
-        "${_rowCells(finalProdBaseB, totalCols, prefix: '\\text{Base } $base:')} \\\\ \\hline \\end{array}");
-    final String multLayoutLaTeX = tableSb.toString();
-
-    final List<String> verifyLinesLaTeX = [
-      "\\bullet \\; ${op1}_{$base} = ${v1}_{10}, \\quad ${op2}_{$base} = ${v2}_{10}",
-      "\\text{Multiply in Base 10: } $v1 \\times $v2 = \\mathbf{${prodB10}_{10}}",
-      "\\text{Convert } ${prodB10}_{10} \\text{ back to Base $base: } \\mathbf{${finalProdBaseB}_{$base}} \\quad \\checkmark",
-    ];
-
-    final List<String> workings = [
-      "\\textbf{Problem: Evaluate } ${op1}_{$base} \\times ${op2}_{$base}",
-      "",
-      "\\textbf{METHOD 1: Direct Long Multiplication in Base $base}",
-      multLayoutLaTeX,
-      ...partialWorkingsLaTeX,
-      if (partialProductStrings.length > 1)
-        "\\text{Add partial products in Base $base: } ${partialProductStrings.map((s) => '${s}_{$base}').join(' + ')} = \\mathbf{${finalProdBaseB}_{$base}}",
-      "\\therefore \\; ${op1}_{$base} \\times ${op2}_{$base} = \\mathbf{${finalProdBaseB}_{$base}}",
-      "",
-      "\\textbf{METHOD 2: Cross-Check Verification via Base 10}",
-      ...verifyLinesLaTeX,
-    ];
 
     final List<NumberBaseOpStep> steps = [
       NumberBaseOpStep(
-        title: "Step 1: Set Up Long Multiplication in Base $base",
+        stepNumber: 1,
+        ruleUsed: 'Long Multiplication in Base $base (Carry Every Complete $base)',
+        title: 'Step 1: Set Up \$${op1}_{$base} \\times ${op2}_{$base}\$ & Multiply Digit-by-Digit in Base **$base**!',
         description:
-        "• Multiply each digit of $op1 by each digit of $op2 from right to left.\n"
-            "• Whenever a product (plus carry) is $base or greater, divide by $base: write the remainder and carry the quotient.",
-        mathLinesLaTeX: [multLayoutLaTeX],
+        '• Multiply **\$${op1}_{$base}\$** by each digit of **\$${op2}_{$base}\$** from right to left.\n'
+            '• Whenever a digit product (+ carry) is **\$\\ge $base\$**, divide by **$base**: write the **remainder** and carry the **quotient** left!',
+        mathLinesLaTeX: ['${op1}_{$base} \\times ${op2}_{$base}'],
+        isRuleRecall: true,
       ),
       NumberBaseOpStep(
-        title: "Step 2: Compute Every Partial Product Row",
-        description: partialWorkingsPlain.join('\n'),
-        mathLinesLaTeX: partialWorkingsLaTeX,
+        stepNumber: 2,
+        ruleUsed: 'Compute All ${partialRows.length} Shifted Partial Product Row(s)',
+        title: 'Step 2: Generate Every Partial Product in Base **$base**!',
+        description: partialPlain.join('\n'),
+        mathLinesLaTeX: partialLaTeX,
       ),
       NumberBaseOpStep(
-        title: "Step 3: Sum the Partial Products in Base $base & Verify in Base 10",
+        stepNumber: 3,
+        ruleUsed: 'Sum Partial Products in Base $base & Cross-Check in Base 10',
+        title: 'Step 3: Add Partial Products in Base **$base** → **\$${finalProdBaseB}_{$base}\$** (Check: \$$v1 \\times $v2 = ${prodB10}_{10}\$ ✓)!',
         description:
-        "• Add all partial products in Base $base to obtain \$${finalProdBaseB}_{$base}\$.\n"
-            "• Cross-check in Base 10: \$$v1 \\times $v2 = ${prodB10}_{10}\$, which converts back to \$${finalProdBaseB}_{$base}\$.",
+        '• Adding all shifted rows in Base **$base** yields **\$\\mathbf{${finalProdBaseB}_{$base}}\$**.\n'
+            '• **Base 10 Verification:** **\$$v1 \\times $v2 = ${prodB10}_{10} = \\mathbf{${finalProdBaseB}_{$base}}\$** ✓!',
         mathLinesLaTeX: [
-          if (partialProductStrings.length > 1)
-            "${partialProductStrings.map((s) => '${s}_{$base}').join(' + ')} = \\mathbf{${finalProdBaseB}_{$base}}",
-          ...verifyLinesLaTeX,
+          if (partialRows.length > 1)
+            '${partialRows.map((r) => "${_stripLeadingZeros(r)}_{$base}").join(" + ")} = \\mathbf{${finalProdBaseB}_{$base}}',
+          '$v1 \\times $v2 = \\mathbf{${prodB10}_{10}} = \\mathbf{${finalProdBaseB}_{$base}} \\; \\checkmark',
         ],
       ),
     ];
 
+    final String hTex =
+        '\\textbf{Base-$base Multiplication: } ${op1}_{$base} \\times ${op2}_{$base} = \\mathbf{${finalProdBaseB}_{$base}}';
     return NumberBaseOpResult(
       mode: 2,
+      ruleRecallTitle: 'Base-$base Long Multiplication: Multiply & Add Partial Products Strictly in Base $base!',
+      ruleRecallBody:
+      'Never slip back into Base 10 when summing partial products — every carry during BOTH multiplication and addition must divide by **$base**!',
+      digitKeyNote: _digitKeyNote(base),
       finalAnswersLaTeX: {
-        "Expression": "${op1}_{$base} \\times ${op2}_{$base}",
-        "Base 10 Check": "$v1 \\times $v2 = ${prodB10}_{10}",
-        "Final Answer (Base $base)": "\\mathbf{${finalProdBaseB}_{$base}}",
+        'Expression': '${op1}_{$base} \\times ${op2}_{$base}',
+        'Base 10 Check': '$v1 \\times $v2 = ${prodB10}_{10}',
+        'Product (Base $base)': '\\mathbf{${finalProdBaseB}_{$base}}',
       },
-      workingsLaTeX: workings,
+      workingsLaTeX: _buildProtocol(hTex, steps, [
+        '\\therefore \\; ${op1}_{$base} \\times ${op2}_{$base} = \\mathbf{${finalProdBaseB}_{$base}}',
+      ]),
       steps: steps,
       canvasData: NumberBaseOpCanvasData(
-        headerLaTeX:
-        "\\text{Base-$base Multiplication: } ${op1}_{$base} \\times ${op2}_{$base}",
+        totalSteps: steps.length,
+        visualKind: NumberBaseOpVisualKind.multiplicationCascadeBoard,
+        base: base,
+        operatorSym: '×',
+        multTop: op1,
+        multBot: op2,
+        partialRows: partialRows,
+        resultDigits: finalProdBaseB,
+        setupHighlightSteps: const [1],
+        workHighlightSteps: const [2],
+        resultHighlightSteps: const [3],
+        headerLaTeX: hTex,
         subHeaderLaTeX:
-        "\\text{Multiply digit-by-digit in Base $base, then add partial products in Base $base}",
-        card1Title: "Multiplicand",
-        card1LaTeX: "${op1}_{$base}",
-        card2Title: "Multiplier",
-        card2LaTeX: "${op2}_{$base}",
-        card3Title: "Product",
-        card3LaTeX: "\\mathbf{${finalProdBaseB}_{$base}}",
-        mainBoxLaTeX: multLayoutLaTeX,
+        '\\text{Partial Products Shifted Left, Then Summed in Base } $base',
+        card1Title: 'Multiplicand',
+        card1LaTeX: '${op1}_{$base}',
+        card2Title: 'Multiplier',
+        card2LaTeX: '${op2}_{$base}',
+        card3Title: 'Product',
+        card3LaTeX: '\\mathbf{${finalProdBaseB}_{$base}}',
         bottomSummaryLaTeX:
-        "\\therefore \\; ${op1}_{$base} \\times ${op2}_{$base} = \\mathbf{${finalProdBaseB}_{$base}} \\quad (\\text{Verified } \\checkmark)",
+        '\\therefore \\; ${op1}_{$base} \\times ${op2}_{$base} = \\mathbf{${finalProdBaseB}_{$base}} \\quad (\\text{Verified } \\checkmark)',
       ),
     );
   }
 
   // ===========================================================================
-  // MODE 3: DIVISION IN BASE b (MULTIPLICATION TABLE + LONG DIVISION + CHECK)
+  // MODE 3: DIVISION IN BASE b (FULL DIVISOR TABLE + AUTHENTIC LONG-DIVISION BRACKET!)
   // ===========================================================================
   static NumberBaseOpResult _solveDivision(String op1, String op2, int base) {
-    final int dividendB10 = _toBase10(op1, base);
-    final int divisorB10 = _toBase10(op2, base);
+    final BigInt dividendB10 = _toBase10(op1, base);
+    final BigInt divisorB10 = _toBase10(op2, base);
 
-    if (divisorB10 == 0) {
+    if (divisorB10 == BigInt.zero) {
       throw const FormatException('Cannot divide by zero.');
     }
 
-    final int quotientB10 = dividendB10 ~/ divisorB10;
-    final int remainderB10 = dividendB10 % divisorB10;
+    final BigInt quotientB10 = dividendB10 ~/ divisorB10;
+    final BigInt remainderB10 = dividendB10 % divisorB10;
     final String quotientBaseB = _fromBase10(quotientB10, base);
     final String remainderBaseB = _fromBase10(remainderB10, base);
 
-    // 1. Build Divisor Multiplication Table in Base b (1 × d up to (b-1) × d, capped at 7 rows for readability)
-    final int maxMult = math.min(base - 1, 9);
-    final List<String> multTableRowsLaTeX = [];
-    for (int m = 1; m <= maxMult; m++) {
-      final String mChar = _digits[m];
-      final String prodB = _fromBase10(divisorB10 * m, base);
-      multTableRowsLaTeX.add(
-        "$mChar \\times ${op2}_{$base} = \\mathbf{${prodB}_{$base}} \\; (${divisorB10 * m}_{10})",
-      );
+    // 1. COMPLETE Divisor Multiplication Table (1 to base - 1 — NO truncation for Base 12/16!)
+    final List<DivisorMultipleEntry> multTable = [];
+    for (int m = 1; m < base; m++) {
+      final BigInt p10 = divisorB10 * BigInt.from(m);
+      multTable.add(DivisorMultipleEntry(
+        multiplierVal: m,
+        multiplierSym: _digits[m],
+        productBaseB: _fromBase10(p10, base),
+        productBase10: p10.toString(),
+      ));
     }
 
-    // 2. Step-by-Step Long Division in Base b
-    final List<String> longDivStepsLaTeX = [];
-    final List<String> longDivStepsPlain = [];
-    final StringBuffer divTableSb = StringBuffer();
-    divTableSb.write(
-      "\\begin{array}{|c|c|c|c|} \\hline "
-          "\\textbf{Step} & \\textbf{Working Value (Base $base)} & \\textbf{Quotient Digit} & \\textbf{Remainder After Subtract} \\\\ \\hline ",
-    );
+    // 2. Step-by-Step Long Division Cascade in Base b
+    final List<LongDivisionCascadeStep> cascade = [];
+    final List<String> divNotesLaTeX = [];
+    final List<String> divNotesPlain = [];
 
-    int currentRem = 0;
-    int stepNum = 1;
+    BigInt curRem = BigInt.zero;
+    final BigInt bBig = BigInt.from(base);
     for (int i = 0; i < op1.length; i++) {
-      final int broughtDown = _digits.indexOf(op1[i]);
-      final int workingVal = currentRem * base + broughtDown;
-      final String workingBaseB = _fromBase10(workingVal, base);
+      final int brought = _digits.indexOf(op1[i]);
+      final BigInt workVal = curRem * bBig + BigInt.from(brought);
+      final String workB = _fromBase10(workVal, base);
 
-      final int qDigit = workingVal ~/ divisorB10;
-      final int subVal = qDigit * divisorB10;
-      final int nextRem = workingVal - subVal;
+      final int qD = (workVal ~/ divisorB10).toInt();
+      final BigInt subVal = BigInt.from(qD) * divisorB10;
+      final BigInt nextRem = workVal - subVal;
 
-      final String qChar = _digits[qDigit];
-      final String subBaseB = _fromBase10(subVal, base);
-      final String remBaseB = _fromBase10(nextRem, base);
+      final String qSym = _digits[qD];
+      final String subB = _fromBase10(subVal, base);
+      final String remB = _fromBase10(nextRem, base);
 
-      longDivStepsLaTeX.add(
-        "\\bullet \\text{ Step $stepNum (bring down } ${op1[i]}\\text{): } ${workingBaseB}_{$base} \\div ${op2}_{$base} = \\mathbf{$qChar} \\quad \\left(${workingBaseB}_{$base} - ${subBaseB}_{$base} = \\mathbf{${remBaseB}_{$base}}\\right)",
+      cascade.add(LongDivisionCascadeStep(
+        stepIndex: i + 1,
+        broughtDownDigit: op1[i],
+        workingValueBaseB: workB,
+        quotientDigitSym: qSym,
+        multipleSubtractedBaseB: subB,
+        remainderAfterBaseB: remB,
+        dividendCharIndex: i,
+      ));
+
+      divNotesLaTeX.add(
+        '\\text{Step ${i + 1} (bring down ${op1[i]}): } ${workB}_{$base} \\div ${op2}_{$base} = \\mathbf{$qSym} \\quad (${workB}_{$base} - ${subB}_{$base} = \\mathbf{${remB}_{$base}})',
       );
-      longDivStepsPlain.add(
-        "• Step $stepNum (bring down ${op1[i]}): $workingBaseB ÷ $op2 = $qChar, since $qChar × $op2 = $subBaseB; remainder = $workingBaseB − $subBaseB = $remBaseB.",
+      divNotesPlain.add(
+        '• **Step ${i + 1} (bring down ${op1[i]}):** **\$${workB}_{$base} \\div ${op2}_{$base} = \\mathbf{$qSym}\$** (subtract **\$${subB}_{$base}\$** → remainder **\$${remB}_{$base}\$**).',
       );
-      divTableSb.write(
-        "$stepNum & ${workingBaseB}_{$base} & \\mathbf{$qChar} \\; ($qChar \\times $op2 = $subBaseB) & \\mathbf{${remBaseB}_{$base}} \\\\ \\hline ",
-      );
-
-      currentRem = nextRem;
-      stepNum++;
+      curRem = nextRem;
     }
-    divTableSb.write("\\end{array}");
-    final String longDivTableLaTeX = divTableSb.toString();
 
-    final String answerDisplayLaTeX = remainderB10 == 0
-        ? "\\mathbf{${quotientBaseB}_{$base}}"
-        : "\\mathbf{${quotientBaseB}_{$base}} \\text{ rem } \\mathbf{${remainderBaseB}_{$base}}";
-
-    final List<String> verifyLinesLaTeX = [
-      "\\bullet \\; ${op1}_{$base} = ${dividendB10}_{10}, \\quad ${op2}_{$base} = ${divisorB10}_{10}",
-      "\\text{Divide in Base 10: } $dividendB10 \\div $divisorB10 = \\mathbf{$quotientB10} \\text{ rem } \\mathbf{$remainderB10}",
-      "\\text{Convert back to Base $base: } \\text{Quotient} = \\mathbf{${quotientBaseB}_{$base}}, \\; \\text{Remainder} = \\mathbf{${remainderBaseB}_{$base}} \\quad \\checkmark",
-    ];
-
-    final List<String> workings = [
-      "\\textbf{Problem: Evaluate } ${op1}_{$base} \\div ${op2}_{$base}",
-      "",
-      "\\textbf{Step 1: Build the Divisor Multiplication Table in Base $base}",
-      ...multTableRowsLaTeX.map((r) => "\\bullet \\; $r"),
-      "",
-      "\\textbf{Step 2: Perform Long Division Digit-by-Digit in Base $base}",
-      longDivTableLaTeX,
-      ...longDivStepsLaTeX,
-      "\\therefore \\; ${op1}_{$base} \\div ${op2}_{$base} = $answerDisplayLaTeX",
-      "",
-      "\\textbf{Step 3: Cross-Check Verification via Base 10}",
-      ...verifyLinesLaTeX,
-    ];
+    final String answerDisplayLaTeX = remainderB10 == BigInt.zero
+        ? '\\mathbf{${quotientBaseB}_{$base}}'
+        : '\\mathbf{${quotientBaseB}_{$base}} \\text{ R } \\mathbf{${remainderBaseB}_{$base}}';
 
     final List<NumberBaseOpStep> steps = [
       NumberBaseOpStep(
-        title: "Step 1: Write Out Multiples of the Divisor (\$${op2}_{$base}\$)",
+        stepNumber: 1,
+        ruleUsed: 'Build Complete Divisor Multiplication Table (1 to ${_digits[base - 1]})',
+        title: 'Step 1: List All ${base - 1} Multiples of Divisor \$${op2}_{$base}\$ in Base **$base**!',
         description:
-        "• Before dividing in Base $base, listing the multiples of the divisor (\$${op2}_{$base}\$) makes selecting each quotient digit effortless.",
-        mathLinesLaTeX: multTableRowsLaTeX.map((r) => "\\bullet \\; $r").toList(),
-      ),
-      NumberBaseOpStep(
-        title: "Step 2: Execute Long Division from Left to Right",
-        description: longDivStepsPlain.join('\n'),
+        '• Inspect the full scrollable **Divisor Multiples Table** above the bracket — listing **\$1 \\times ${op2}_{$base}\$** up to **\$${_digits[base - 1]} \\times ${op2}_{$base}\$** makes choosing every quotient digit effortless!',
         mathLinesLaTeX: [
-          longDivTableLaTeX,
-          ...longDivStepsLaTeX,
+          for (final e in multTable.take(6))
+            '${e.multiplierSym} \\times ${op2}_{$base} = \\mathbf{${e.productBaseB}_{$base}} \\; (${e.productBase10}_{10})',
         ],
+        isRuleRecall: true,
       ),
       NumberBaseOpStep(
-        title: "Step 3: Cross-Check via Base 10",
+        stepNumber: 2,
+        ruleUsed: 'Execute Long Division Cascade Left-to-Right in Base $base',
+        title: 'Step 2: Divide Digit-by-Digit in Base **$base** → Quotient **\$${quotientBaseB}_{$base}\$**${remainderB10 > BigInt.zero ? ", Remainder **\$${remainderBaseB}_{$base}\$**" : " (Exact!)"}!',
+        description: divNotesPlain.join('\n'),
+        mathLinesLaTeX: divNotesLaTeX,
+      ),
+      NumberBaseOpStep(
+        stepNumber: 3,
+        ruleUsed: 'Cross-Check: Divisor × Quotient + Remainder = Dividend',
+        title: 'Step 3: Verify via Base 10 → \$$divisorB10 \\times $quotientB10 + $remainderB10 = ${dividendB10}_{10}\$ ✓!',
         description:
-        "• Convert to Base 10 (\$$dividendB10 \\div $divisorB10 = $quotientB10 \\text{ rem } $remainderB10\$) and convert back to Base $base to verify.",
-        mathLinesLaTeX: verifyLinesLaTeX,
+        '• **Base 10 Check:** **\$${op1}_{$base} = ${dividendB10}_{10}\$**, **\$${op2}_{$base} = ${divisorB10}_{10}\$**.\n'
+            '• **\$${dividendB10} \\div ${divisorB10} = \\mathbf{$quotientB10}\$** R **\$\\mathbf{$remainderB10}\$** → **\$$answerDisplayLaTeX\$** ✓!',
+        mathLinesLaTeX: [
+          '$divisorB10 \\times $quotientB10 + $remainderB10 = \\mathbf{${dividendB10}_{10}} \\; \\checkmark',
+        ],
       ),
     ];
 
+    final String hTex =
+        '\\textbf{Base-$base Long Division: } ${op1}_{$base} \\div ${op2}_{$base} = $answerDisplayLaTeX';
     return NumberBaseOpResult(
       mode: 3,
+      ruleRecallTitle: 'Base-$base Long Division Trick: Write Out the Divisor Multiples Table First!',
+      ruleRecallBody:
+      'Before starting long division in Base **$base**, write down **\$1 \\times d, \\; 2 \\times d, \\dots, (${base - 1}) \\times d\$** in Base **$base** so every subtraction step is 100% mistake-free!',
+      digitKeyNote: _digitKeyNote(base),
+      divisorMultiples: multTable,
       finalAnswersLaTeX: {
-        "Expression": "${op1}_{$base} \\div ${op2}_{$base}",
-        "Quotient (Base $base)": "\\mathbf{${quotientBaseB}_{$base}}",
-        "Remainder (Base $base)": "\\mathbf{${remainderBaseB}_{$base}}",
+        'Expression': '${op1}_{$base} \\div ${op2}_{$base}',
+        'Quotient (Base $base)': '\\mathbf{${quotientBaseB}_{$base}}',
+        'Remainder (Base $base)': '\\mathbf{${remainderBaseB}_{$base}}',
       },
-      workingsLaTeX: workings,
+      workingsLaTeX: _buildProtocol(hTex, steps, [
+        '\\therefore \\; ${op1}_{$base} \\div ${op2}_{$base} = $answerDisplayLaTeX',
+      ]),
       steps: steps,
       canvasData: NumberBaseOpCanvasData(
-        headerLaTeX:
-        "\\text{Base-$base Long Division: } ${op1}_{$base} \\div ${op2}_{$base}",
+        totalSteps: steps.length,
+        visualKind: NumberBaseOpVisualKind.longDivisionBracketBoard,
+        base: base,
+        operatorSym: '÷',
+        dividendDigits: op1,
+        divisorDigits: op2,
+        quotientDigits: quotientBaseB,
+        remainderDigits: remainderBaseB,
+        divisionSteps: cascade,
+        setupHighlightSteps: const [1],
+        workHighlightSteps: const [2],
+        resultHighlightSteps: const [3],
+        headerLaTeX: hTex,
         subHeaderLaTeX:
-        "\\text{Quotient} = ${quotientBaseB}_{$base}, \\quad \\text{Remainder} = ${remainderBaseB}_{$base}",
-        card1Title: "Dividend",
-        card1LaTeX: "${op1}_{$base}",
-        card2Title: "Divisor",
-        card2LaTeX: "${op2}_{$base}",
-        card3Title: "Quotient",
+        '\\text{Quotient} = ${quotientBaseB}_{$base} \\quad | \\quad \\text{Remainder} = ${remainderBaseB}_{$base}',
+        card1Title: 'Dividend',
+        card1LaTeX: '${op1}_{$base}',
+        card2Title: 'Divisor',
+        card2LaTeX: '${op2}_{$base}',
+        card3Title: 'Answer',
         card3LaTeX: answerDisplayLaTeX,
-        mainBoxLaTeX: longDivTableLaTeX,
         bottomSummaryLaTeX:
-        "\\therefore \\; ${op1}_{$base} \\div ${op2}_{$base} = $answerDisplayLaTeX \\quad (\\text{Verified } \\checkmark)",
+        '\\therefore \\; ${op1}_{$base} \\div ${op2}_{$base} = $answerDisplayLaTeX \\quad (\\text{Verified } \\checkmark)',
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // MODE 4: BASE-b ADDITION (+) & MULTIPLICATION (×) TABLES (CAYLEY TABLES!)
+  // ===========================================================================
+  static NumberBaseOpResult _solveCayleyTable({
+    required int base,
+    required bool isMult,
+    required int spotR,
+    required int spotC,
+  }) {
+    final int r = spotR.clamp(0, base - 1);
+    final int c = spotC.clamp(0, base - 1);
+
+    final List<List<String>> grid = List.generate(base, (row) {
+      return List.generate(base, (col) {
+        final int val10 = isMult ? (row * col) : (row + col);
+        return _fromBase10(BigInt.from(val10), base);
+      });
+    });
+
+    final int spotVal10 = isMult ? (r * c) : (r + c);
+    final String spotBaseB = grid[r][c];
+    final String opSym = isMult ? '×' : '+';
+    final String opTex = isMult ? '\\times' : '+';
+    final String tableKind = isMult ? 'Multiplication (×)' : 'Addition (+)';
+
+    final String explainLine =
+        '${_digits[r]} $opSym ${_digits[c]} = $spotVal10₁₀ = ${spotBaseB}_$base   ($spotVal10 ÷ $base = ${spotVal10 ~/ base} R ${spotVal10 % base})';
+
+    final List<NumberBaseOpStep> steps = [
+      NumberBaseOpStep(
+        stepNumber: 1,
+        ruleUsed: 'Base-$base $tableKind Table Rule (Digits 0 to ${_digits[base - 1]})',
+        title: 'Step 1: Compute Every Cell (\$r $opTex c\$) in Base 10 & Convert to Base **$base**!',
+        description:
+        '• A Base-$base $tableKind table contains all single-digit pairs from **0** to **${_digits[base - 1]}**.\n'
+            '• For any cell whose Base-10 value is **\$\\ge $base\$**, divide by **$base** to write the **quotient (carry)** followed by the **remainder**!\n'
+            '• **Tap ANY cell in the Base-$base table above** to inspect its exact calculation on the board!',
+        mathLinesLaTeX: [
+          '\\text{Spotlight Cell: } \\; ${_digits[r]}_{$base} $opTex ${_digits[c]}_{$base} = ${spotVal10}_{10} = \\mathbf{${spotBaseB}_{$base}}',
+        ],
+        isRuleRecall: true,
+      ),
+      NumberBaseOpStep(
+        stepNumber: 2,
+        ruleUsed: 'How WAEC Uses Base-$base Tables',
+        title: 'Step 2: Read Directly From the Table — e.g. \$${_digits[r]}_{$base} $opTex ${_digits[c]}_{$base} = ${spotBaseB}_{$base}\$!',
+        description:
+        '• In SS1 & WAEC exams, once you build the Base-$base $tableKind table you can:\n'
+            '  – Perform column $tableKind instantly without repeating division.\n'
+            '  – Solve equations like **\$${_digits[r]}_{$base} $opTex n = ${spotBaseB}_{$base} \\implies n = ${_digits[c]}_{$base}\$** straight from Row **${_digits[r]}** ✓!',
+        mathLinesLaTeX: [
+          '${_digits[r]}_{$base} $opTex ${_digits[c]}_{$base} = \\mathbf{${spotBaseB}_{$base}}',
+        ],
+      ),
+    ];
+
+    final String hTex =
+        '\\textbf{Base-$base $tableKind Table: } ${_digits[r]}_{$base} $opTex ${_digits[c]}_{$base} = \\mathbf{${spotBaseB}_{$base}}';
+    return NumberBaseOpResult(
+      mode: 4,
+      ruleRecallTitle: 'SS1 / WAEC Base-$base Tables: Build Once, Solve Any Arithmetic & Equation Instantly!',
+      ruleRecallBody:
+      'Every entry in a Base-$base **$tableKind** table converts **\$r $opTex c\$** directly into Base **$base**. Tap any cell in the interactive table above to inspect its conversion!',
+      digitKeyNote: _digitKeyNote(base),
+      cayleyGrid: grid,
+      cayleyBase: base,
+      cayleyIsMult: isMult,
+      finalAnswersLaTeX: {
+        'Table Type': '\\text{Base-$base $tableKind}',
+        'Grid Size': '$base \\times $base \\; (${base * base} \\text{ cells})',
+        'Spotlight Cell':
+        '${_digits[r]}_{$base} $opTex ${_digits[c]}_{$base} = \\mathbf{${spotBaseB}_{$base}}',
+      },
+      workingsLaTeX: _buildProtocol(hTex, steps, [
+        '${_digits[r]}_{$base} $opTex ${_digits[c]}_{$base} = ${spotVal10}_{10} = \\mathbf{${spotBaseB}_{$base}}',
+      ]),
+      steps: steps,
+      canvasData: NumberBaseOpCanvasData(
+        totalSteps: steps.length,
+        visualKind: NumberBaseOpVisualKind.cayleyTableSpotlight,
+        base: base,
+        operatorSym: opSym,
+        isMultTable: isMult,
+        spotlightRow: r,
+        spotlightCol: c,
+        spotlightExplainLine: explainLine,
+        setupHighlightSteps: const [1],
+        resultHighlightSteps: const [2],
+        headerLaTeX: hTex,
+        subHeaderLaTeX:
+        '\\text{Tap Any Cell in the Table Above to Inspect } r $opTex c \\text{ in Base } $base',
+        card1Title: 'Row × Col',
+        card1LaTeX: '${_digits[r]} $opTex ${_digits[c]}',
+        card2Title: 'Base 10 Value',
+        card2LaTeX: '${spotVal10}_{10}',
+        card3Title: 'Base $base Entry',
+        card3LaTeX: '\\mathbf{${spotBaseB}_{$base}}',
+        bottomSummaryLaTeX:
+        '${_digits[r]}_{$base} $opTex ${_digits[c]}_{$base} = \\mathbf{${spotBaseB}_{$base}}',
       ),
     );
   }

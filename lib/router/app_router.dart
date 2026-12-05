@@ -34,6 +34,18 @@ import '../features/senior_secondary/sss3/sss3_topics_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/subscription/subscription_paywall_screen.dart';
 
+/// Safely decodes a GoRouter path parameter without crashing on literal '%'
+/// characters (since GoRouter already decodes `state.pathParameters` once).
+String _safeDecodeParam(String? value) {
+  if (value == null || value.isEmpty) return '';
+  try {
+    return Uri.decodeComponent(value);
+  } on ArgumentError {
+    // Already decoded by GoRouter and contains a literal '%' (e.g. "Percentages (%)")
+    return value;
+  }
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authStateProvider);
   final onboardingSeen = ref.watch(onboardingSeenNotifierProvider);
@@ -185,9 +197,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jss1-topic/:topic/:subtopic',
         pageBuilder: (context, state) {
-          final topic = Uri.decodeComponent(state.pathParameters['topic']!);
-          final subtopic =
-          Uri.decodeComponent(state.pathParameters['subtopic']!);
+          final topic = _safeDecodeParam(state.pathParameters['topic']);
+          final subtopic = _safeDecodeParam(state.pathParameters['subtopic']);
           return SleekRoutePage(
             key: state.pageKey,
             child: Jss1TopicDetailScreen(topic: topic, subtopic: subtopic),
@@ -197,9 +208,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jss2-topic/:topic/:subtopic',
         pageBuilder: (context, state) {
-          final topic = Uri.decodeComponent(state.pathParameters['topic']!);
-          final subtopic =
-          Uri.decodeComponent(state.pathParameters['subtopic']!);
+          final topic = _safeDecodeParam(state.pathParameters['topic']);
+          final subtopic = _safeDecodeParam(state.pathParameters['subtopic']);
           return SleekRoutePage(
             key: state.pageKey,
             child: Jss2TopicDetailScreen(topic: topic, subtopic: subtopic),
@@ -209,9 +219,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jss3-topic/:topic/:subtopic',
         pageBuilder: (context, state) {
-          final topic = Uri.decodeComponent(state.pathParameters['topic']!);
-          final subtopic =
-          Uri.decodeComponent(state.pathParameters['subtopic']!);
+          final topic = _safeDecodeParam(state.pathParameters['topic']);
+          final subtopic = _safeDecodeParam(state.pathParameters['subtopic']);
           return SleekRoutePage(
             key: state.pageKey,
             child: Jss3TopicDetailScreen(topic: topic, subtopic: subtopic),
@@ -221,9 +230,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/sss1-topic/:topic/:subtopic',
         pageBuilder: (context, state) {
-          final topic = Uri.decodeComponent(state.pathParameters['topic']!);
-          final subtopic =
-          Uri.decodeComponent(state.pathParameters['subtopic']!);
+          final topic = _safeDecodeParam(state.pathParameters['topic']);
+          final subtopic = _safeDecodeParam(state.pathParameters['subtopic']);
           return SleekRoutePage(
             key: state.pageKey,
             child: Sss1TopicDetailScreen(topic: topic, subtopic: subtopic),
@@ -233,9 +241,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/sss2-topic/:topic/:subtopic',
         pageBuilder: (context, state) {
-          final topic = Uri.decodeComponent(state.pathParameters['topic']!);
-          final subtopic =
-          Uri.decodeComponent(state.pathParameters['subtopic']!);
+          final topic = _safeDecodeParam(state.pathParameters['topic']);
+          final subtopic = _safeDecodeParam(state.pathParameters['subtopic']);
           return SleekRoutePage(
             key: state.pageKey,
             child: Sss2TopicDetailScreen(topic: topic, subtopic: subtopic),
@@ -245,9 +252,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/sss3-topic/:topic/:subtopic',
         pageBuilder: (context, state) {
-          final topic = Uri.decodeComponent(state.pathParameters['topic']!);
-          final subtopic =
-          Uri.decodeComponent(state.pathParameters['subtopic']!);
+          final topic = _safeDecodeParam(state.pathParameters['topic']);
+          final subtopic = _safeDecodeParam(state.pathParameters['subtopic']);
           return SleekRoutePage(
             key: state.pageKey,
             child: Sss3TopicDetailScreen(topic: topic, subtopic: subtopic),

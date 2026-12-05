@@ -81,7 +81,6 @@ const Map<String, List<String>> sss1Topics = {
     'Locus of a point',
   ],
   'Basic Geometric Theorems (1): Triangles and Polygons': [
-    'Introduction',
     'Angles',
     'Elementary theorems',
     'Polygons',
@@ -96,10 +95,11 @@ const Map<String, List<String>> sss1Topics = {
   'Trigonometry (1):  trigonometrical ratios': [
     'Sine, cosine and tangent',
     'Complementary angles',
+    'Solving problems on right-angled triangle',
     'Pythagoras theorem',
     'Special angles: 45°, 30° and 60°',
   ],
-  'Trigonometry (2):  general angles and graphs': [
+  'Trigonometry (2): general angles and graphs': [
     'Introduction',
     'Trigonometrical ratios of angles between 0° and 360°',
     'Trigonometrical ratios of allied angles',
@@ -119,7 +119,7 @@ const Map<String, List<String>> sss1Topics = {
     'Surface areas and volumes of compound shapes',
   ],
   'Statistics (1)': [
-    'Introduction',
+    'Statistics Introduction',
     'Frequency tables',
     'Graphical representation of data',
   ],

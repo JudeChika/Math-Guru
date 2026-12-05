@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -29,31 +31,41 @@ class HomeScreen extends ConsumerWidget {
     final currentIndex = ref.watch(homeTabIndexProvider);
     final bool isUnifiedScrollPage = currentIndex == 0 || currentIndex == 3;
     final bool isDark = AppThemes.isDark(context, ref);
+    final Color surfaceColor =
+    isDark ? AppThemes.darkBackground : const Color(0xFFF9F8FF);
 
-    return Stack(
-      children: [
-        // Only show fixed BackgroundWaves on tabs that don't have their own synchronized scrolling BackgroundWaves
-        if (!isUnifiedScrollPage)
-          Positioned.fill(child: BackgroundWaves(isDark: isDark)),
-        Scaffold(
-          backgroundColor: isUnifiedScrollPage
-              ? (isDark ? AppThemes.darkBackground : const Color(0xFFFFFFFF))
-              : Colors.transparent,
-          extendBody: true,
-          body: SafeArea(
-            top: !isUnifiedScrollPage,
-            child: SleekAnimatedTabSwitcher(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Stack(
+        children: [
+          // Show fixed deep-purple BackgroundWaves on tabs that don't scroll their own header
+          if (!isUnifiedScrollPage)
+            Positioned.fill(
+              child: BackgroundWaves(
+                isDark: isDark,
+                heroHeight: 340.0,
+              ),
+            ),
+          Scaffold(
+            backgroundColor:
+            isUnifiedScrollPage ? surfaceColor : Colors.transparent,
+            extendBody: true,
+            body: SafeArea(
+              top: !isUnifiedScrollPage,
+              child: SleekAnimatedTabSwitcher(
+                currentIndex: currentIndex,
+                child: _pages[currentIndex],
+              ),
+            ),
+            bottomNavigationBar: _ThemedNavBar(
               currentIndex: currentIndex,
-              child: _pages[currentIndex],
+              isDark: isDark,
+              onTap: (idx) =>
+              ref.read(homeTabIndexProvider.notifier).state = idx,
             ),
           ),
-          bottomNavigationBar: _ThemedNavBar(
-            currentIndex: currentIndex,
-            isDark: isDark,
-            onTap: (idx) => ref.read(homeTabIndexProvider.notifier).state = idx,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -73,36 +85,51 @@ class _ThemedNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16.0, left: 16, right: 16),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BottomNavigationBar(
-          backgroundColor: isDark
-              ? AppThemes.darkCard.withValues(alpha: 0.98)
-              : Colors.white.withValues(alpha: 0.98),
-          type: BottomNavigationBarType.fixed,
-          showUnselectedLabels: true,
-          selectedItemColor: isDark ? Colors.amberAccent : Colors.purple,
-          unselectedItemColor: isDark ? Colors.white60 : Colors.grey[500],
-          currentIndex: currentIndex,
-          onTap: onTap,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_rounded),
-              label: 'Home',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.school_rounded),
-              label: 'Junior',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.school_outlined),
-              label: 'Senior',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_rounded),
-              label: 'Profile',
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.35)
+                  : const Color(0xFF3B137E).withValues(alpha: 0.12),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: BottomNavigationBar(
+            backgroundColor: isDark
+                ? AppThemes.darkCard.withValues(alpha: 0.98)
+                : Colors.white.withValues(alpha: 0.98),
+            type: BottomNavigationBarType.fixed,
+            showUnselectedLabels: true,
+            selectedItemColor:
+            isDark ? Colors.amberAccent : const Color(0xFF5B21B6),
+            unselectedItemColor: isDark ? Colors.white60 : Colors.grey[500],
+            currentIndex: currentIndex,
+            onTap: onTap,
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.home_rounded),
+                label: 'Home',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.school_rounded),
+                label: 'Junior',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.school_outlined),
+                label: 'Senior',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.person_rounded),
+                label: 'Profile',
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -124,8 +151,13 @@ class _HomeSection extends ConsumerWidget {
       physics: const ClampingScrollPhysics(),
       child: Stack(
         children: [
-          // BackgroundWaves now lives INSIDE the SingleChildScrollView so it scrolls simultaneously with the content!
-          Positioned.fill(child: BackgroundWaves(isDark: isDark)),
+          // Synchronized scrolling deep-purple hero wave matching AuthScreen
+          Positioned.fill(
+            child: BackgroundWaves(
+              isDark: isDark,
+              heroHeight: topInset + 435.0,
+            ),
+          ),
           Padding(
             padding: EdgeInsets.fromLTRB(24.0, topInset + 8.0, 24.0, 4.0),
             child: Column(
@@ -134,6 +166,7 @@ class _HomeSection extends ConsumerWidget {
                 SleekEntranceItem(
                   index: 0,
                   child: _HomeAppBar(
+                    isDark: isDark,
                     onSettingsTap: () {
                       Navigator.of(context).push(
                         SleekMaterialPageRoute(
@@ -147,7 +180,8 @@ class _HomeSection extends ConsumerWidget {
                 if (uid != null)
                   SleekEntranceItem(
                     index: 1,
-                    child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    child:
+                    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                       stream: FirebaseFirestore.instance
                           .collection('users')
                           .doc(uid)
@@ -161,81 +195,34 @@ class _HomeSection extends ConsumerWidget {
                         final String roleLabel =
                         (data['role'] ?? 'student').toString().toUpperCase();
 
-                        return LayoutBuilder(
-                          builder: (context, constraints) {
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Container(
-                                  width: 54,
-                                  height: 54,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.white,
-                                  ),
-                                  child: ClipOval(
-                                    child: profileImageUrl != null &&
-                                        profileImageUrl.isNotEmpty
-                                        ? Image.network(profileImageUrl,
-                                        fit: BoxFit.cover)
-                                        : Image.asset(
-                                      'assets/images/profile_icon.png',
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Flexible(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        "Welcome ($roleLabel)",
-                                        style: textTheme.bodySmall?.copyWith(
-                                          color: Colors.white70,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      Text(
-                                        fullName,
-                                        style: textTheme.displayLarge?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.white,
-                                          fontSize: 24,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  )
-                else
-                  SleekEntranceItem(
-                    index: 1,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Container(
-                              width: 54,
-                              height: 54,
-                              decoration: const BoxDecoration(
+                              width: 56,
+                              height: 56,
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Colors.white,
+                                color: Colors.white.withValues(alpha: 0.24),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.45),
+                                  width: 1.5,
+                                ),
                               ),
                               child: ClipOval(
-                                child: Image.asset(
-                                  'assets/images/JAY_2589_transcpr_1.jpg',
-                                  fit: BoxFit.cover,
+                                child: Container(
+                                  color: Colors.white,
+                                  child: profileImageUrl != null &&
+                                      profileImageUrl.isNotEmpty
+                                      ? Image.network(
+                                    profileImageUrl,
+                                    fit: BoxFit.cover,
+                                  )
+                                      : Image.asset(
+                                    'assets/images/profile_icon.png',
+                                    fit: BoxFit.cover,
+                                  ),
                                 ),
                               ),
                             ),
@@ -245,13 +232,16 @@ class _HomeSection extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    "Welcome",
+                                    "Welcome ($roleLabel)",
                                     style: textTheme.bodySmall?.copyWith(
-                                        color: Colors.white70, fontSize: 13),
+                                      color: Colors.white70,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
-                                    "User",
+                                    fullName,
                                     style: textTheme.displayLarge?.copyWith(
                                       fontWeight: FontWeight.bold,
                                       color: Colors.white,
@@ -265,6 +255,62 @@ class _HomeSection extends ConsumerWidget {
                           ],
                         );
                       },
+                    ),
+                  )
+                else
+                  SleekEntranceItem(
+                    index: 1,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.24),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.45),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: Container(
+                              color: Colors.white,
+                              child: Image.asset(
+                                'assets/images/JAY_2589_transcpr_1.jpg',
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Welcome",
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                "User",
+                                style: textTheme.displayLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
 
@@ -283,7 +329,7 @@ class _HomeSection extends ConsumerWidget {
                     "Categories",
                     style: textTheme.titleMedium?.copyWith(
                       color: Colors.white,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       fontSize: 20,
                     ),
                   ),
@@ -293,7 +339,8 @@ class _HomeSection extends ConsumerWidget {
                   index: 4,
                   child: _CategoryCard(
                     icon: Icons.school_rounded,
-                    iconColor: isDark ? Colors.amberAccent : Colors.purple,
+                    iconColor:
+                    isDark ? Colors.amberAccent : const Color(0xFF5B21B6),
                     isDark: isDark,
                     title: "Junior Secondary",
                     subtitle: "Mathematics topics (JSS 1 – JSS 3)",
@@ -306,7 +353,8 @@ class _HomeSection extends ConsumerWidget {
                   index: 5,
                   child: _CategoryCard(
                     icon: Icons.school_rounded,
-                    iconColor: isDark ? Colors.amberAccent : Colors.purple,
+                    iconColor:
+                    isDark ? Colors.amberAccent : const Color(0xFF5B21B6),
                     isDark: isDark,
                     title: "Senior Secondary",
                     subtitle: "Mathematics topics (SSS 1 – SSS 3)",
@@ -341,9 +389,13 @@ class _HomeSection extends ConsumerWidget {
 }
 
 class _HomeAppBar extends StatelessWidget {
+  final bool isDark;
   final VoidCallback? onSettingsTap;
 
-  const _HomeAppBar({this.onSettingsTap});
+  const _HomeAppBar({
+    required this.isDark,
+    this.onSettingsTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -358,11 +410,30 @@ class _HomeAppBar extends StatelessWidget {
           ),
         ),
         const Spacer(),
-        const FloatingThemeTogglePill(),
+        // Frosted pill backdrop ensures crisp legibility over the dark purple hero
+        Container(
+          decoration: BoxDecoration(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : Colors.white.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.14),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: const FloatingThemeTogglePill(),
+        ),
         const SizedBox(width: 6),
         IconButton(
-          icon: const Icon(Icons.settings_rounded,
-              color: Colors.white, size: 28),
+          icon: const Icon(
+            Icons.settings_rounded,
+            color: Colors.white,
+            size: 28,
+          ),
           tooltip: 'Settings & Preferences',
           onPressed: onSettingsTap,
         ),
@@ -404,14 +475,19 @@ class _CategoryCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: isDark ? AppThemes.darkCard : Colors.white,
               borderRadius: BorderRadius.circular(22),
-              border: isDark
-                  ? Border.all(color: Colors.white.withValues(alpha: 0.12))
-                  : null,
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : const Color(0xFFE9E4F7),
+                width: 1.2,
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.18),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
+                  color: isDark
+                      ? Colors.black.withValues(alpha: 0.32)
+                      : const Color(0xFF3B137E).withValues(alpha: 0.10),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 )
               ],
             ),
@@ -420,7 +496,7 @@ class _CategoryCard extends StatelessWidget {
               children: [
                 Container(
                   decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.15),
+                    color: iconColor.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
                   padding: const EdgeInsets.all(16),
@@ -435,16 +511,22 @@ class _CategoryCard extends StatelessWidget {
                         title,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : Colors.deepPurple,
-                          fontSize: 22,
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF1E1338),
+                          fontSize: 21,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         subtitle,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: isDark ? Colors.white70 : Colors.purple,
-                          fontSize: 15,
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF5B21B6),
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w500,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -460,7 +542,191 @@ class _CategoryCard extends StatelessWidget {
   }
 }
 
-// Dummy CircleContainer for background
+/// Shared Deep-Purple → Indigo Hero Background matching `AuthScreen`.
+/// Renders the darker brand purple gradient, soft ambient glow orbs, faint
+/// mathematical symbols (`π`, `∑`, `√x`, `θ`, `∫`, `∞`), subtle sine wave,
+/// and a double-layered organic bottom wave transitioning into `surfaceColor`.
+class BackgroundWaves extends StatelessWidget {
+  final bool isDark;
+  final double heroHeight;
+
+  const BackgroundWaves({
+    super.key,
+    this.isDark = false,
+    this.heroHeight = 475.0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color surfaceColor =
+    isDark ? AppThemes.darkBackground : const Color(0xFFF9F8FF);
+
+    return ColoredBox(
+      color: surfaceColor,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          height: heroHeight,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: _HomeMathHeroPainter(
+              isDark: isDark,
+              surfaceColor: surfaceColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeMathHeroPainter extends CustomPainter {
+  final bool isDark;
+  final Color surfaceColor;
+
+  const _HomeMathHeroPainter({
+    required this.isDark,
+    required this.surfaceColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect fullRect = Offset.zero & size;
+
+    // 1. Darker Brand Deep-Purple → Indigo Gradient (matches AuthScreen)
+    final Paint bgPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: isDark
+            ? const [
+          Color(0xFF160B33),
+          Color(0xFF2B1366),
+          Color(0xFF421C8C),
+        ]
+            : const [
+          Color(0xFF3B137E),
+          Color(0xFF5B21B6),
+          Color(0xFF6D28D9),
+        ],
+      ).createShader(fullRect);
+    canvas.drawRect(fullRect, bgPaint);
+
+    // 2. Soft Ambient Glow Orbs
+    canvas.drawCircle(
+      Offset(size.width * 0.14, size.height * 0.22),
+      size.width * 0.38,
+      Paint()
+        ..color =
+        const Color(0xFFA78BFA).withValues(alpha: isDark ? 0.10 : 0.16),
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.88, size.height * 0.14),
+      size.width * 0.30,
+      Paint()
+        ..color =
+        const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.08 : 0.13),
+    );
+
+    // 3. Subtle Sine Wave Curve Accent
+    final Path sinePath = Path();
+    final double midY = size.height * 0.56;
+    for (double x = 0; x <= size.width; x += 4) {
+      final double y =
+          midY + math.sin((x / size.width) * 2.2 * math.pi) * 24.0;
+      if (x == 0) {
+        sinePath.moveTo(x, y);
+      } else {
+        sinePath.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(
+      sinePath,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.08)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+
+    // 4. Faint Floating Mathematical Symbols
+    const List<({String sym, double fx, double fy, double fs})> motifs = [
+      (sym: 'π', fx: 0.11, fy: 0.34, fs: 28),
+      (sym: '∑', fx: 0.87, fy: 0.38, fs: 26),
+      (sym: '√x', fx: 0.16, fy: 0.68, fs: 22),
+      (sym: 'θ', fx: 0.84, fy: 0.66, fs: 24),
+      (sym: '∫', fx: 0.72, fy: 0.22, fs: 22),
+      (sym: '∞', fx: 0.28, fy: 0.20, fs: 22),
+    ];
+    for (final m in motifs) {
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: m.sym,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.09),
+            fontSize: m.fs,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(
+        canvas,
+        Offset(
+          size.width * m.fx - tp.width / 2,
+          size.height * m.fy - tp.height / 2,
+        ),
+      );
+    }
+
+    // 5. Double-Layered Organic Bottom Wave Transition Into Surface Background
+    final Path backWave = Path()
+      ..moveTo(0, size.height - 46)
+      ..quadraticBezierTo(
+        size.width * 0.28,
+        size.height - 80,
+        size.width * 0.56,
+        size.height - 44,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.82,
+        size.height - 14,
+        size.width,
+        size.height - 42,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      backWave,
+      Paint()..color = surfaceColor.withValues(alpha: 0.28),
+    );
+
+    final Path frontWave = Path()
+      ..moveTo(0, size.height - 26)
+      ..quadraticBezierTo(
+        size.width * 0.35,
+        size.height + 12,
+        size.width * 0.70,
+        size.height - 24,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.88,
+        size.height - 42,
+        size.width,
+        size.height - 20,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(frontWave, Paint()..color = surfaceColor);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HomeMathHeroPainter oldDelegate) =>
+      oldDelegate.isDark != isDark || oldDelegate.surfaceColor != surfaceColor;
+}
+
+/// Retained for backwards compatibility if referenced by other screens.
 class CircleContainer extends StatelessWidget {
   final Color color;
   final double size;
@@ -475,48 +741,6 @@ class CircleContainer extends StatelessWidget {
         shape: BoxShape.circle,
         color: color.withValues(alpha: 0.7),
       ),
-    );
-  }
-}
-
-// Background Layer
-class BackgroundWaves extends StatelessWidget {
-  final bool isDark;
-  const BackgroundWaves({super.key, this.isDark = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Container(
-          color: isDark ? AppThemes.darkBackground : const Color(0xFFFFFFFF),
-        ),
-
-        Positioned(
-          top: -450,
-          left: -330,
-          child: CircleContainer(
-            color: isDark ? const Color(0xFF1E2749) : const Color(0xFFB5C8FF),
-            size: 1000,
-          ),
-        ),
-        Positioned(
-          top: -500,
-          right: -200,
-          child: CircleContainer(
-            color: isDark ? const Color(0xFF281E54) : const Color(0xFF849DF9),
-            size: 1000,
-          ),
-        ),
-        Positioned(
-          top: -500,
-          left: -120,
-          child: CircleContainer(
-            color: isDark ? const Color(0xFF39237A) : const Color(0xFF3D79F4),
-            size: 1000,
-          ),
-        ),
-      ],
     );
   }
 }

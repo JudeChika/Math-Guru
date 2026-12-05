@@ -1,95 +1,130 @@
 import 'dart:math' as math;
+import '../../../../../core/widgets/math_input_kit.dart';
 import 'base10_to_other_models.dart';
 
 class Base10ToOtherLogic {
-  static const String _digits = '0123456789ABCDEF';
+  static const List<int> supportedBases = [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11,
+    12,
+    16,
+  ];
 
   // ===========================================================================
-  // CURATED EXAMINATION & PRACTICE PRESETS (No direct textbook page references)
+  // CURATED SS1 & WAEC PRESETS (Zero textbook page numbers!)
   // ===========================================================================
   static const List<Base10ToOtherPreset> examPresets = [
+    // Mode 0: Whole Numbers
     Base10ToOtherPreset(
-      chipLabel: "Binary Practice: Convert 45₁₀ to Base 2",
-      mode: 0,
-      numberInput: "45",
-      targetBaseInput: "2",
+      chipLabel: "Binary: 45₁₀ → 101101₂",
+      convMode: 0,
+      decimalInput: '45',
+      targetBase: 2,
     ),
     Base10ToOtherPreset(
-      chipLabel: "WAEC Standard: Convert 134₁₀ to Base 5",
-      mode: 0,
-      numberInput: "134",
-      targetBaseInput: "5",
+      chipLabel: "WAEC Base 5: 139₁₀ → 1024₅",
+      convMode: 0,
+      decimalInput: '139',
+      targetBase: 5,
     ),
     Base10ToOtherPreset(
-      chipLabel: "Octal Conversion: Convert 259₁₀ to Base 8",
-      mode: 0,
-      numberInput: "259",
-      targetBaseInput: "8",
+      chipLabel: "Octal: 253₁₀ → 375₈",
+      convMode: 0,
+      decimalInput: '253',
+      targetBase: 8,
     ),
     Base10ToOtherPreset(
-      chipLabel: "Base 3 Practice: Convert 85₁₀ to Base 3",
-      mode: 0,
-      numberInput: "85",
-      targetBaseInput: "3",
+      chipLabel: "Duodecimal (T, E): 239₁₀ → 17E₁₂",
+      convMode: 0,
+      decimalInput: '239',
+      targetBase: 12,
+      useBase12TE: true,
     ),
     Base10ToOtherPreset(
-      chipLabel: "Duodecimal (Base 12): Convert 310₁₀ to Base 12",
-      mode: 0,
-      numberInput: "310",
-      targetBaseInput: "12",
+      chipLabel: "Hexadecimal: 427₁₀ → 1AB₁₆",
+      convMode: 0,
+      decimalInput: '427',
+      targetBase: 16,
+    ),
+
+    // Mode 1: Decimals & Common Fractions
+    Base10ToOtherPreset(
+      chipLabel: "Terminating Binary: 13.625₁₀ → 1101.101₂",
+      convMode: 1,
+      decimalInput: '13.625',
+      targetBase: 2,
     ),
     Base10ToOtherPreset(
-      chipLabel: "Hexadecimal (Base 16): Convert 428₁₀ to Base 16",
-      mode: 0,
-      numberInput: "428",
-      targetBaseInput: "16",
+      chipLabel: "Recurring Binary: 5.3₁₀ → 101.0(1001)₂",
+      convMode: 1,
+      decimalInput: '5.3',
+      targetBase: 2,
     ),
     Base10ToOtherPreset(
-      chipLabel: "Exact Binary Fraction: Convert 13.625₁₀ to Base 2",
-      mode: 1,
-      numberInput: "13.625",
-      targetBaseInput: "2",
-      precisionInput: "6",
+      chipLabel: "Exact Fraction: 5/8₁₀ → 0.101₂",
+      convMode: 1,
+      decimalInput: '5/8',
+      targetBase: 2,
     ),
     Base10ToOtherPreset(
-      chipLabel: "Pure Decimal Fraction: Convert 0.375₁₀ to Base 2",
-      mode: 1,
-      numberInput: "0.375",
-      targetBaseInput: "2",
-      precisionInput: "6",
+      chipLabel: "Mixed Fraction to Base 8: 25 3/4₁₀ → 31.6₈",
+      convMode: 1,
+      decimalInput: '25 3/4',
+      targetBase: 8,
     ),
     Base10ToOtherPreset(
-      chipLabel: "Base 5 Decimal: Convert 27.4₁₀ to Base 5",
-      mode: 1,
-      numberInput: "27.4",
-      targetBaseInput: "5",
-      precisionInput: "6",
+      chipLabel: "Decimal to Base 5: 18.24₁₀ → 33.11₅",
+      convMode: 1,
+      decimalInput: '18.24',
+      targetBase: 5,
     ),
+
+    // Mode 2: Multi-Base Comparator
     Base10ToOtherPreset(
-      chipLabel: "Recurring Binary Fraction: Convert 5.3₁₀ to Base 2",
-      mode: 1,
-      numberInput: "5.3",
-      targetBaseInput: "2",
-      precisionInput: "6",
-    ),
-    Base10ToOtherPreset(
-      chipLabel: "Octal Fraction: Convert 42.25₁₀ to Base 8",
-      mode: 1,
-      numberInput: "42.25",
-      targetBaseInput: "8",
-      precisionInput: "6",
-    ),
-    Base10ToOtherPreset(
-      chipLabel: "Hex Fraction: Convert 175.5₁₀ to Base 16",
-      mode: 1,
-      numberInput: "175.5",
-      targetBaseInput: "16",
-      precisionInput: "6",
+      chipLabel: "Multi-Base Compare: 75₁₀ Across Bases 2, 5, 8, 12 & 16",
+      convMode: 2,
+      decimalInput: '75',
+      targetBase: 2,
     ),
   ];
 
-  static String _baseName(int b) {
-    switch (b) {
+  // ===========================================================================
+  // EXACT ARITHMETIC & FORMATTING HELPERS (Zero double precision loss!)
+  // ===========================================================================
+
+  /// Returns the textbook symbol for digit value [val] in [base].
+  /// Standard computing notation uses `A–F`; optional SS1/WAEC Base-12 mode
+  /// uses `T (10)` and `E (11)`.
+  static String digitSymbol(int val, int base, {bool useBase12TE = false}) {
+    if (val < 10) return val.toString();
+    if (base == 12 && useBase12TE) {
+      if (val == 10) return 'T';
+      if (val == 11) return 'E';
+    }
+    const String hex = '0123456789ABCDEF';
+    return hex[val];
+  }
+
+  static String digitKeyDescription(int base, {bool useBase12TE = false}) {
+    if (base <= 10) return '';
+    if (base == 11) return 'Base 11 Digit Key: 0–9, A = 10';
+    if (base == 12) {
+      return useBase12TE
+          ? 'Base 12 (WAEC/SS1 Notation): 0–9, T = 10 (Ten), E = 11 (Eleven)'
+          : 'Base 12 (Standard Alphanumeric): 0–9, A = 10, B = 11';
+    }
+    return 'Base 16 (Hexadecimal) Digit Key: 0–9, A = 10, B = 11, C = 12, D = 13, E = 14, F = 15';
+  }
+
+  static String baseFriendlyName(int base) {
+    switch (base) {
       case 2:
         return 'Binary (Base 2)';
       case 3:
@@ -106,8 +141,6 @@ class Base10ToOtherLogic {
         return 'Octal (Base 8)';
       case 9:
         return 'Nonary (Base 9)';
-      case 10:
-        return 'Denary (Base 10)';
       case 11:
         return 'Undecimal (Base 11)';
       case 12:
@@ -115,565 +148,949 @@ class Base10ToOtherLogic {
       case 16:
         return 'Hexadecimal (Base 16)';
       default:
-        return 'Base $b';
+        return 'Base $base';
     }
   }
 
-  static String _digitFor(int rem) => _digits[rem];
-
-  static String _cleanDecimal(double v, {int maxDecimals = 8}) {
-    String s = v.toStringAsFixed(maxDecimals);
-    s = s.replaceFirst(RegExp(r'0+$'), '');
-    if (s.endsWith('.')) s = s.substring(0, s.length - 1);
-    return s;
-  }
-
-  static int _gcd(int a, int b) {
-    a = a.abs();
-    b = b.abs();
-    while (b != 0) {
-      final int t = b;
-      b = a % b;
-      a = t;
+  /// Exact BigInt exponentiation avoiding IEEE-754 `math.pow().toInt()` loss.
+  static BigInt _bigPow(int base, int exp) {
+    BigInt res = BigInt.one;
+    final BigInt b = BigInt.from(base);
+    for (int i = 0; i < exp; i++) {
+      res *= b;
     }
-    return a == 0 ? 1 : a;
+    return res;
+  }
+
+  static BigInt _bigGcd(BigInt a, BigInt b) {
+    BigInt x = a.abs();
+    BigInt y = b.abs();
+    while (y != BigInt.zero) {
+      final BigInt t = x % y;
+      x = y;
+      y = t;
+    }
+    return x == BigInt.zero ? BigInt.one : x;
+  }
+
+  /// Formats a reduced proper/improper rational `num / den` as a clean decimal
+  /// preview string (up to [maxDec] places) for table readability.
+  static String _rationalToDecPreview(BigInt num, BigInt den,
+      {int maxDec = 6}) {
+    if (num == BigInt.zero) return '0';
+    final BigInt intPart = num ~/ den;
+    BigInt rem = num % den;
+    if (rem == BigInt.zero) return intPart.toString();
+
+    final StringBuffer fracBuf = StringBuffer();
+    for (int i = 0; i < maxDec && rem != BigInt.zero; i++) {
+      rem *= BigInt.from(10);
+      fracBuf.write((rem ~/ den).toString());
+      rem %= den;
+    }
+    String fracStr = fracBuf.toString();
+    if (rem == BigInt.zero) {
+      fracStr = fracStr.replaceFirst(RegExp(r'0+$'), '');
+      return fracStr.isEmpty ? intPart.toString() : '$intPart.$fracStr';
+    }
+    return '$intPart.$fracStr…';
+  }
+
+  static String _escTexText(String s) {
+    return s
+        .replaceAll('\\', '')
+        .replaceAll('{', '\\{')
+        .replaceAll('}', '\\}')
+        .replaceAll('&', '\\&')
+        .replaceAll('%', '\\%')
+        .replaceAll('_', '\\_')
+        .replaceAll('#', '\\#')
+        .replaceAll(r'$', '\\\$')
+        .replaceAll('^', '')
+        .replaceAll('~', '');
+  }
+
+  static String _richTitleToLaTeX(String title) {
+    final String cleaned = title
+        .replaceFirst(RegExp(r'^Step\s+\d+\s*:\s*'), '')
+        .replaceFirst(RegExp(r'^Step\s+\d+\s+'), '')
+        .trim();
+
+    final RegExp mathReg = RegExp(r'\$([^$]+)\$');
+    final RegExp symReg = RegExp(r'(→|↑|↓|≈|−|×|÷|=|≠|≤|≥|✓)');
+    final StringBuffer out = StringBuffer();
+    int lastEnd = 0;
+
+    void appendPlainChunk(String rawChunk) {
+      if (rawChunk.isEmpty) return;
+      int p = 0;
+      for (final RegExpMatch sm in symReg.allMatches(rawChunk)) {
+        if (sm.start > p) {
+          final String sub = rawChunk.substring(p, sm.start);
+          if (sub.isNotEmpty) out.write('\\text{${_escTexText(sub)}}');
+        }
+        switch (sm.group(0)) {
+          case '→':
+            out.write(' \\to ');
+            break;
+          case '↑':
+            out.write(' \\uparrow ');
+            break;
+          case '↓':
+            out.write(' \\downarrow ');
+            break;
+          case '≈':
+            out.write(' \\approx ');
+            break;
+          case '−':
+            out.write('-');
+            break;
+          case '×':
+            out.write(' \\times ');
+            break;
+          case '÷':
+            out.write(' \\div ');
+            break;
+          case '=':
+            out.write(' = ');
+            break;
+          case '≠':
+            out.write(' \\neq ');
+            break;
+          case '≤':
+            out.write(' \\le ');
+            break;
+          case '≥':
+            out.write(' \\ge ');
+            break;
+          case '✓':
+            out.write(' \\checkmark ');
+            break;
+        }
+        p = sm.end;
+      }
+      if (p < rawChunk.length) {
+        final String tail = rawChunk.substring(p);
+        if (tail.isNotEmpty) out.write('\\text{${_escTexText(tail)}}');
+      }
+    }
+
+    for (final RegExpMatch m in mathReg.allMatches(cleaned)) {
+      if (m.start > lastEnd) {
+        appendPlainChunk(cleaned.substring(lastEnd, m.start));
+      }
+      final String expr = m.group(1)!.trim();
+      if (expr.isNotEmpty) out.write(expr);
+      lastEnd = m.end;
+    }
+    if (lastEnd < cleaned.length) {
+      appendPlainChunk(cleaned.substring(lastEnd));
+    }
+    return out.toString();
+  }
+
+  static List<String> _buildProtocol(
+      String headerTex,
+      List<Base10ConversionStep> steps,
+      List<String> summaryLines,
+      ) {
+    return [
+      headerTex,
+      for (final st in steps)
+        '${st.stepNumber}. \\; ${_richTitleToLaTeX(st.title)}',
+      '',
+      ...summaryLines,
+    ];
+  }
+
+  /// Parses a non-negative Base-10 whole number, normalizing leading zeros
+  /// gracefully while noting if cleanup occurred.
+  static ({BigInt value, String cleanDisplay, bool hadLeadingZeros})
+  _parseWholeBase10(String raw) {
+    final String s = MathInputSanitizer.sanitize(raw)
+        .replaceAll(',', '')
+        .replaceAll(' ', '')
+        .trim();
+    if (s.isEmpty) {
+      throw const FormatException(
+        'Please enter a Base 10 whole number (e.g. 45, 139, or 427).',
+      );
+    }
+    if (s.startsWith('-')) {
+      throw const FormatException(
+        'Please enter a non-negative Base 10 whole number (0 or greater).',
+      );
+    }
+    if (s.contains('.') || s.contains('/')) {
+      throw const FormatException(
+        'Detected a decimal or fraction! Please switch to Mode 1 (Decimals & Fractions) to convert fractional Base 10 numbers.',
+      );
+    }
+    if (!RegExp(r'^\d+$').hasMatch(s)) {
+      throw FormatException(
+        '"$raw" contains invalid characters for a Base 10 whole number (use digits 0–9 only).',
+      );
+    }
+    if (s.length > 18) {
+      throw const FormatException(
+        'Please keep Base 10 inputs to 18 digits or fewer for clear ladder display.',
+      );
+    }
+    final BigInt val = BigInt.parse(s);
+    final bool hadLeadingZeros = s.length > 1 && s.startsWith('0');
+    return (
+    value: val,
+    cleanDisplay: val.toString(),
+    hadLeadingZeros: hadLeadingZeros,
+    );
+  }
+
+  /// Parses a Base-10 decimal (`13.625`), common fraction (`5/8`), improper
+  /// fraction (`11/4`), or mixed fraction (`25 3/4`) into exact `(whole, num, den)`.
+  static ({
+  BigInt wholePart,
+  BigInt fracNum,
+  BigInt fracDen,
+  String displayInput,
+  String exactInputLaTeX,
+  bool hadLeadingZeros,
+  }) _parseExactRationalBase10(String raw) {
+    final String s = MathInputSanitizer.sanitize(raw)
+        .replaceAll(',', '')
+        .trim();
+    if (s.isEmpty) {
+      throw const FormatException(
+        'Please enter a Base 10 decimal (e.g. 13.625) or fraction (e.g. 5/8 or 25 3/4).',
+      );
+    }
+    if (s.startsWith('-')) {
+      throw const FormatException(
+        'Please enter a non-negative Base 10 decimal or fraction.',
+      );
+    }
+
+    // Case 1: Mixed fraction e.g. "25 3/4"
+    final RegExp mixedReg = RegExp(r'^(\d+)\s+(\d+)\s*/\s*(\d+)$');
+    final RegExpMatch? mMixed = mixedReg.firstMatch(s);
+    if (mMixed != null) {
+      final BigInt wRaw = BigInt.parse(mMixed.group(1)!);
+      final BigInt nRaw = BigInt.parse(mMixed.group(2)!);
+      final BigInt dRaw = BigInt.parse(mMixed.group(3)!);
+      if (dRaw == BigInt.zero) {
+        throw const FormatException('Denominator cannot be zero.');
+      }
+      final BigInt extraWhole = nRaw ~/ dRaw;
+      final BigInt remNum = nRaw % dRaw;
+      final BigInt g = _bigGcd(remNum, dRaw);
+      final BigInt whole = wRaw + extraWhole;
+      final BigInt rNum = remNum ~/ g;
+      final BigInt rDen = dRaw ~/ g;
+      final String disp = rNum == BigInt.zero ? '$whole' : '$whole $rNum/$rDen';
+      final String tex = rNum == BigInt.zero
+          ? '$whole'
+          : '$whole\\frac{$rNum}{$rDen}';
+      return (
+      wholePart: whole,
+      fracNum: rNum,
+      fracDen: rDen,
+      displayInput: disp,
+      exactInputLaTeX: tex,
+      hadLeadingZeros: false,
+      );
+    }
+
+    // Case 2: Simple or improper fraction e.g. "5/8" or "11/4"
+    final RegExp fracReg = RegExp(r'^(\d+)\s*/\s*(\d+)$');
+    final RegExpMatch? mFrac = fracReg.firstMatch(s);
+    if (mFrac != null) {
+      final BigInt nRaw = BigInt.parse(mFrac.group(1)!);
+      final BigInt dRaw = BigInt.parse(mFrac.group(2)!);
+      if (dRaw == BigInt.zero) {
+        throw const FormatException('Denominator cannot be zero.');
+      }
+      final BigInt whole = nRaw ~/ dRaw;
+      final BigInt remNum = nRaw % dRaw;
+      final BigInt g = _bigGcd(remNum, dRaw);
+      final BigInt rNum = remNum ~/ g;
+      final BigInt rDen = dRaw ~/ g;
+      final String disp = '$nRaw/$dRaw';
+      final String tex = '\\frac{$nRaw}{$dRaw}';
+      return (
+      wholePart: whole,
+      fracNum: rNum,
+      fracDen: rDen,
+      displayInput: disp,
+      exactInputLaTeX: tex,
+      hadLeadingZeros: false,
+      );
+    }
+
+    // Case 3: Decimal or plain integer e.g. "13.625", "0.3", ".625", "45"
+    final String compact = s.replaceAll(' ', '');
+    if (!RegExp(r'^\d*\.?\d+$').hasMatch(compact)) {
+      throw FormatException(
+        '"$raw" is not a valid Base 10 decimal or fraction (e.g. 13.625, 5.3, or 5/8).',
+      );
+    }
+    final List<String> parts = compact.split('.');
+    final String intStr = parts[0].isEmpty ? '0' : parts[0];
+    final String fracStr = parts.length > 1 ? parts[1] : '';
+
+    if (intStr.length > 14 || fracStr.length > 8) {
+      throw const FormatException(
+        'Please keep integer parts ≤ 14 digits and fractional parts ≤ 8 decimal places.',
+      );
+    }
+
+    final BigInt whole = BigInt.parse(intStr);
+    final bool hadLeadingZeros = intStr.length > 1 && intStr.startsWith('0');
+    if (fracStr.isEmpty || BigInt.parse(fracStr) == BigInt.zero) {
+      return (
+      wholePart: whole,
+      fracNum: BigInt.zero,
+      fracDen: BigInt.one,
+      displayInput: whole.toString(),
+      exactInputLaTeX: whole.toString(),
+      hadLeadingZeros: hadLeadingZeros,
+      );
+    }
+
+    final String trimmedFrac = fracStr.replaceFirst(RegExp(r'0+$'), '');
+    final BigInt rawNum = BigInt.parse(trimmedFrac);
+    final BigInt rawDen = _bigPow(10, trimmedFrac.length);
+    final BigInt g = _bigGcd(rawNum, rawDen);
+    final String cleanDisp = '$whole.$trimmedFrac';
+    return (
+    wholePart: whole,
+    fracNum: rawNum ~/ g,
+    fracDen: rawDen ~/ g,
+    displayInput: cleanDisp,
+    exactInputLaTeX: cleanDisp,
+    hadLeadingZeros: hadLeadingZeros,
+    );
+  }
+
+  /// Runs authentic repeated division on [wholeVal] by [base], producing ladder
+  /// rows down to terminal quotient `0` plus the base-[base] digit string.
+  static ({
+  List<DivisionLadderRow> rows,
+  String resultDigits,
+  List<int> digitsMSBtoLSB,
+  }) _runDivisionLadder(
+      BigInt wholeVal,
+      int base, {
+        required bool useBase12TE,
+      }) {
+    final List<DivisionLadderRow> rows = [];
+    if (wholeVal == BigInt.zero) {
+      rows.add(DivisionLadderRow(
+        stepIndex: 1,
+        divisorBase: base,
+        dividendText: '0',
+        quotientText: '0',
+        remainderValue: 0,
+        remainderSymbol: '0',
+      ));
+      return (rows: rows, resultDigits: '0', digitsMSBtoLSB: const [0]);
+    }
+
+    final BigInt b = BigInt.from(base);
+    BigInt current = wholeVal;
+    int step = 1;
+    final List<int> remaindersLSB = [];
+
+    while (current > BigInt.zero) {
+      final BigInt q = current ~/ b;
+      final int r = (current % b).toInt();
+      final String sym = digitSymbol(r, base, useBase12TE: useBase12TE);
+      rows.add(DivisionLadderRow(
+        stepIndex: step,
+        divisorBase: base,
+        dividendText: current.toString(),
+        quotientText: q.toString(),
+        remainderValue: r,
+        remainderSymbol: sym,
+      ));
+      remaindersLSB.add(r);
+      current = q;
+      step++;
+    }
+
+    final List<int> digitsMSB = remaindersLSB.reversed.toList();
+    final String resultStr = digitsMSB
+        .map((d) => digitSymbol(d, base, useBase12TE: useBase12TE))
+        .join();
+    return (rows: rows, resultDigits: resultStr, digitsMSBtoLSB: digitsMSB);
   }
 
   // ===========================================================================
-  // MASTER ROUTER
+  // MASTER SOLVER ROUTER
   // ===========================================================================
-  static Base10ToOtherResult solve({
-    required int mode,
-    required String numberStr,
-    required String targetBaseStr,
-    String precisionStr = '6',
+  static Base10ConversionResult solve({
+    required int convMode,
+    required String decimalInput,
+    required int targetBase,
+    bool useBase12TE = false,
   }) {
     try {
-      final String cleanNum = numberStr.trim().replaceAll(',', '');
-      if (cleanNum.isEmpty) {
-        throw const FormatException(
-          'Please enter a Base 10 number to convert (e.g. 45 or 13.625).',
+      if (targetBase < 2 || targetBase > 16 || targetBase == 10) {
+        return Base10ConversionResult.error(
+          convMode: convMode,
+          message: 'Please select a target base between 2 and 16 (excluding 10).',
         );
       }
 
-      final int? targetBase = int.tryParse(targetBaseStr.trim());
-      if (targetBase == null || targetBase < 2 || targetBase > 16) {
-        throw const FormatException(
-          'Please enter a valid target base between 2 and 16.',
-        );
-      }
-
-      if (targetBase == 10) {
-        throw const FormatException(
-          'The number is already in Base 10. Please choose another base between 2 and 16 (excluding 10).',
-        );
-      }
-
-      final int precision =
-      (int.tryParse(precisionStr.trim()) ?? 6).clamp(2, 10);
-
-      // Auto-route to decimal solver if the user typed a decimal point in Mode 0
-      if (mode == 1 || cleanNum.contains('.')) {
-        return _solveDecimalConversion(cleanNum, targetBase, precision);
-      } else {
-        return _solveWholeNumberConversion(cleanNum, targetBase);
+      switch (convMode) {
+        case 0:
+          return _solveWholeNumber(
+            rawInput: decimalInput,
+            targetBase: targetBase,
+            useBase12TE: useBase12TE,
+          );
+        case 1:
+          return _solveDecimalOrFraction(
+            rawInput: decimalInput,
+            targetBase: targetBase,
+            useBase12TE: useBase12TE,
+          );
+        case 2:
+          return _solveMultiBaseComparator(
+            rawInput: decimalInput,
+            spotlightBase: targetBase,
+            useBase12TE: useBase12TE,
+          );
+        default:
+          return Base10ConversionResult.error(
+            convMode: convMode,
+            message: 'Unknown Base 10 conversion mode.',
+          );
       }
     } catch (e) {
-      return Base10ToOtherResult.error(
-        mode: mode,
+      return Base10ConversionResult.error(
+        convMode: convMode,
         message: e is FormatException
             ? e.message
-            : 'Please check your input number and target base and try again.',
+            : 'Please check your Base 10 input and try again.',
       );
     }
   }
 
   // ===========================================================================
-  // MODE 0: WHOLE NUMBER CONVERSION (REPEATED DIVISION BY TARGET BASE)
+  // MODE 0: WHOLE NUMBER REPEATED DIVISION LADDER (↑ BOTTOM TO TOP)
   // ===========================================================================
-  static Base10ToOtherResult _solveWholeNumberConversion(
-      String rawNumber,
-      int targetBase,
-      ) {
-    final int? parsed = int.tryParse(rawNumber);
-    if (parsed == null) {
-      throw FormatException(
-        "'$rawNumber' is not a valid whole number in Base 10. If you want to convert a decimal number, include a decimal point (e.g. 13.625).",
-      );
-    }
-    if (parsed < 0) {
-      throw const FormatException(
-        'Please enter a non-negative whole number (0 or greater).',
-      );
-    }
-    if (parsed > 999999999999) {
-      throw const FormatException(
-        'Please enter a number up to 999,999,999,999 for clear step-by-step display.',
-      );
-    }
+  static Base10ConversionResult _solveWholeNumber({
+    required String rawInput,
+    required int targetBase,
+    required bool useBase12TE,
+  }) {
+    final parsed = _parseWholeBase10(rawInput);
+    final BigInt val = parsed.value;
+    final String cleanDec = parsed.cleanDisplay;
+    final ladder = _runDivisionLadder(val, targetBase, useBase12TE: useBase12TE);
+    final String resDigits = ladder.resultDigits;
+    final List<int> digitsMSB = ladder.digitsMSBtoLSB;
 
-    final String bName = _baseName(targetBase);
-
-    // Special case: 0
-    if (parsed == 0) {
-      final String ladder =
-          "\\begin{array}{|c|c|c|} \\hline \\textbf{Base} & \\textbf{Division} & \\textbf{Remainder} \\\\ \\hline $targetBase & 0 \\div $targetBase = 0 & \\mathbf{0} \\\\ \\hline \\end{array}";
-      return Base10ToOtherResult(
-        mode: 0,
-        finalAnswersLaTeX: {
-          "Base 10 Input": "0_{10}",
-          "Target Base": "\\text{$bName}",
-          "Converted Answer": "\\mathbf{0_{$targetBase}}",
-        },
-        workingsLaTeX: [
-          "\\textbf{Convert } 0_{10} \\textbf{ to Base } $targetBase:",
-          "0 \\div $targetBase = 0 \\text{ remainder } 0",
-          "\\therefore \\; 0_{10} = \\mathbf{0_{$targetBase}}",
-        ],
-        steps: [
-          Base10ToOtherStep(
-            title: "Step 1: Zero in Any Number Base",
-            description:
-            "• The number 0 remains 0 in every number base system.",
-            mathLinesLaTeX: ["0_{10} = \\mathbf{0_{$targetBase}}"],
-          ),
-        ],
-        canvasData: Base10ToOtherCanvasData(
-          headerLaTeX:
-          "\\text{Base 10 to $bName Conversion: } 0_{10} = 0_{$targetBase}",
-          subHeaderLaTeX: "\\text{Zero has the same representation in all bases}",
-          card1Title: "Base 10 Input",
-          card1LaTeX: "0_{10}",
-          card2Title: "Target Base",
-          card2LaTeX: "$targetBase",
-          card3Title: "Result",
-          card3LaTeX: "\\mathbf{0_{$targetBase}}",
-          mainBoxLaTeX: ladder,
-          bottomSummaryLaTeX: "\\therefore \\; 0_{10} = \\mathbf{0_{$targetBase}}",
-        ),
-      );
-    }
-
-    // Repeated Division Steps
-    final List<DivisionStepRow> rows = [];
-    int current = parsed;
-    while (current > 0) {
-      final int q = current ~/ targetBase;
-      final int r = current % targetBase;
-      rows.add(DivisionStepRow(
-        dividend: current,
-        divisor: targetBase,
-        quotient: q,
-        remainder: r,
-        digitChar: _digitFor(r),
-      ));
-      current = q;
-    }
-
-    final List<String> remaindersBottomToTop =
-    rows.reversed.map((r) => r.digitChar).toList();
-    final String convertedStr = remaindersBottomToTop.join();
-    final bool usesLetters = rows.any((r) => r.remainder >= 10);
-
-    // Step-by-step division explanations (no step skipped)
-    final List<String> divisionLinesLaTeX = [];
-    final List<String> divisionBulletsPlain = [];
-    for (int i = 0; i < rows.length; i++) {
-      final DivisionStepRow r = rows[i];
-      final int product = r.quotient * r.divisor;
-      final String letterNote = r.remainder >= 10
-          ? " \\; (\\text{where } ${r.remainder} \\equiv \\mathbf{${r.digitChar}})"
-          : "";
-      final String letterNotePlain =
-      r.remainder >= 10 ? " (written as ${r.digitChar} in Base $targetBase)" : "";
-
-      divisionLinesLaTeX.add(
-        "\\bullet \\text{ Division ${i + 1}: } ${r.dividend} \\div ${r.divisor} = \\mathbf{${r.quotient}} \\text{ remainder } \\mathbf{${r.remainder}}$letterNote \\quad \\left[\\text{since } ${r.divisor} \\times ${r.quotient} = $product \\text{ and } ${r.dividend} - $product = ${r.remainder}\\right]",
-      );
-      divisionBulletsPlain.add(
-        "• Division ${i + 1}: ${r.dividend} ÷ ${r.divisor} = ${r.quotient} remainder ${r.remainder}$letterNotePlain (because ${r.divisor} × ${r.quotient} = $product, and ${r.dividend} − $product = ${r.remainder}).",
-      );
-    }
-
-    // Build Repeated Division Ladder Table in KaTeX-safe LaTeX (no \cline)
-    final StringBuffer ladderSb = StringBuffer();
-    ladderSb.write(
-      "\\begin{array}{|c|r|r|l|} \\hline \\textbf{Base} & \\textbf{Dividend} & \\textbf{Quotient} & \\textbf{Remainder } (\\uparrow \\text{ Read Up}) \\\\ \\hline ",
-    );
-    for (int i = 0; i < rows.length; i++) {
-      final DivisionStepRow r = rows[i];
-      final String remDisplay = r.remainder >= 10
-          ? "\\mathbf{${r.remainder} \\; (${r.digitChar})}"
-          : "\\mathbf{${r.remainder}}";
-      final String startNote =
-      i == rows.length - 1 ? " \\; \\longleftarrow \\text{Start (MSB)}" : "";
-      ladderSb.write(
-        "${r.divisor} & ${r.dividend} & ${r.quotient} & \\text{Rem } $remDisplay$startNote \\\\ \\hline ",
-      );
-    }
-    ladderSb.write("\\end{array}");
-    final String ladderTableLaTeX = ladderSb.toString();
-
-    // Automatic Examination Verification Check (Expand back to Base 10)
+    // Exact integer reverse verification check using _bigPow (zero precision loss!)
     final List<String> checkTerms = [];
-    final List<String> checkProducts = [];
-    int checkSum = 0;
-    final int len = convertedStr.length;
-    for (int i = 0; i < len; i++) {
-      final int power = len - 1 - i;
-      final String ch = convertedStr[i];
-      final int val = _digits.indexOf(ch);
-      final int powVal = math.pow(targetBase, power).toInt();
-      final int prod = val * powVal;
-      checkSum += prod;
-      checkTerms.add("($val \\times ${targetBase}^{$power})");
-      checkProducts.add("$prod");
+    final List<String> evalTerms = [];
+    BigInt checkSum = BigInt.zero;
+    for (int i = 0; i < digitsMSB.length; i++) {
+      final int power = digitsMSB.length - 1 - i;
+      final int dVal = digitsMSB[i];
+      final BigInt placeVal = _bigPow(targetBase, power);
+      final BigInt termVal = BigInt.from(dVal) * placeVal;
+      checkSum += termVal;
+      checkTerms.add('($dVal \\times $targetBase^{$power})');
+      evalTerms.add(termVal.toString());
     }
-    final List<String> verificationLinesLaTeX = [
-      "${convertedStr}_{$targetBase} = ${checkTerms.join(' + ')}",
-      "= ${checkProducts.join(' + ')} = \\mathbf{${checkSum}_{10}} \\quad \\checkmark \\; (\\text{Matches original } ${parsed}_{10}!)",
-    ];
 
-    final List<String> workings = [
-      "\\textbf{Problem: Convert } ${parsed}_{10} \\textbf{ to $bName}",
-      "",
-      "\\textbf{Step 1: Repeatedly Divide by the Target Base ($targetBase) Until the Quotient is 0}",
-      ...divisionLinesLaTeX,
-      "",
-      if (usesLetters) ...[
-        "\\textbf{Note on Digits Above 9 in Base $targetBase:}",
-        "10 = A, \\; 11 = B, \\; 12 = C, \\; 13 = D, \\; 14 = E, \\; 15 = F",
-        "",
-      ],
-      "\\textbf{Step 2: Arrange in a Repeated Division Table}",
-      ladderTableLaTeX,
-      "",
-      "\\textbf{Step 3: Read the Remainders from Bottom to Top (Most Significant Digit First)}",
-      "\\text{Remainders (bottom to top): } ${remaindersBottomToTop.join(', \\; ')}",
-      "\\therefore \\; ${parsed}_{10} = \\mathbf{${convertedStr}_{$targetBase}}",
-      "",
-      "\\textbf{Step 4: Verification Check (Expand Back to Base 10)}",
-      ...verificationLinesLaTeX,
-    ];
+    final String keyNote =
+    digitKeyDescription(targetBase, useBase12TE: useBase12TE);
+    final String resultTex = '${resDigits}_{$targetBase}';
+    final String remUpList = ladder.rows.reversed
+        .map((r) => r.remainderSymbol)
+        .join(', \\; ');
 
-    final List<Base10ToOtherStep> steps = [
-      Base10ToOtherStep(
-        title: "Step 1: Understand the Repeated Division Rule",
+    final List<Base10ConversionStep> steps = [
+      Base10ConversionStep(
+        stepNumber: 1,
+        ruleUsed: 'Repeated Division Rule (Divide by Target Base $targetBase Until Quotient = 0)',
+        title: 'Step 1: Set Up the Vertical Division Ladder for \$${cleanDec}_{10}\$ Dividing Repeatedly by Base **$targetBase**!',
         description:
-        "• To convert any whole number from Base 10 to $bName, divide the number repeatedly by $targetBase.\n"
-            "• At every step, record the whole-number quotient and the remainder (which must always be less than $targetBase).\n"
-            "• Stop when the quotient becomes 0.",
+        '${parsed.hadLeadingZeros ? '• Normalized leading zeros cleanly to **\$$cleanDec\$**.\n' : ''}'
+            '• Write divisor **$targetBase** on the left of the vertical bracket and **\$$cleanDec\$** on the right.\n'
+            '• Divide repeatedly by **$targetBase**, recording every whole quotient directly underneath until reaching the terminal **\$0\$** row, and placing each remainder in the **R** column!'
+            '${keyNote.isNotEmpty ? '\n• **$keyNote**.' : ''}',
         mathLinesLaTeX: [
-          "\\text{Given: } ${parsed}_{10} \\longrightarrow \\text{Target Base: } $targetBase",
+          '${cleanDec}_{10} \\longrightarrow (\\; ? \\;)_{$targetBase}',
+        ],
+        isRuleRecall: true,
+      ),
+      Base10ConversionStep(
+        stepNumber: 2,
+        ruleUsed: 'Execute Every Division Rung Down to Terminal Quotient 0',
+        title: 'Step 2: Perform All ${ladder.rows.length} Division Step(s) by **$targetBase** Until Reaching Quotient **0**!',
+        description:
+        '• **Step-by-Step Division Breakdown:**\n'
+            '${ladder.rows.map((r) => '  – **Rung ${r.stepIndex}:** **\$${r.dividendText} \\div $targetBase = ${r.quotientText}\$** with remainder **\$R = ${r.remainderValue}${r.remainderValue >= 10 ? " (${r.remainderSymbol})" : ""}\$**').join('\n')}',
+        mathLinesLaTeX: [
+          for (final r in ladder.rows)
+            '${r.dividendText} \\div $targetBase = ${r.quotientText} \\quad \\text{R } \\mathbf{${r.remainderSymbol}}${r.remainderValue >= 10 ? " \\; (${r.remainderValue})" : ""}',
         ],
       ),
-      Base10ToOtherStep(
-        title: "Step 2: Perform Every Division Step-by-Step (No Step Skipped)",
-        description: divisionBulletsPlain.join('\n'),
+      Base10ConversionStep(
+        stepNumber: 3,
+        ruleUsed: 'Read Remainders Strictly UPWARDS (↑ Bottom-to-Top!)',
+        title: 'Step 3: Follow the Crimson Upward Arrow (↑) From Bottom Remainder to Top → **\$$resultTex\$**!',
+        description:
+        '• **Exam Guardrail:** The **bottom remainder** is the **Most Significant Digit** (leftmost), and the **top remainder** is the **Least Significant Digit** (rightmost)!\n'
+            '• Reading remainders bottom-to-top (**↑**): **\$$remUpList\$** → **\$\\mathbf{$resultTex}\$** ✓!',
         mathLinesLaTeX: [
-          ...divisionLinesLaTeX,
-          if (usesLetters)
-            "\\text{Letter Digit Key: } 10=A,\\; 11=B,\\; 12=C,\\; 13=D,\\; 14=E,\\; 15=F",
+          '\\therefore \\; ${cleanDec}_{10} = \\mathbf{$resultTex}',
         ],
       ),
-      Base10ToOtherStep(
-        title:
-        "Step 3: Read the Remainders Upwards (From Last Remainder to First)",
+      Base10ConversionStep(
+        stepNumber: 4,
+        ruleUsed: 'Exact Reverse Base-10 Expansion Check (Zero Precision Loss!)',
+        title: 'Step 4: Verify by Expanding \$$resultTex\$ Back to Base 10 → **\$${checkSum}_{10}\$** ✓!',
         description:
-        "• Reading the remainders from bottom to top gives the digits: ${remaindersBottomToTop.join(', ')}.\n"
-            "• Always write the base as a subscript so the number base is unmistakable: \$${convertedStr}_{$targetBase}\$.",
+        '• Expand each digit by its exact power of **$targetBase** to guarantee 100% accuracy:\n'
+            '• **\$${checkTerms.join(" + ")} = ${evalTerms.join(" + ")} = \\mathbf{${checkSum}_{10}}\$** — matches our original input **\$${cleanDec}_{10}\$** ✓!',
         mathLinesLaTeX: [
-          ladderTableLaTeX,
-          "\\therefore \\; ${parsed}_{10} = \\mathbf{${convertedStr}_{$targetBase}}",
+          if (digitsMSB.length <= 8) checkTerms.join(' + '),
+          '${evalTerms.join(" + ")} = \\mathbf{${checkSum}_{10}} \\; \\checkmark',
         ],
-      ),
-      Base10ToOtherStep(
-        title: "Step 4: Examination Self-Check (Convert Back to Base 10)",
-        description:
-        "• In an exam, you can immediately verify your answer by expanding \$${convertedStr}_{$targetBase}\$ back into Base 10 and checking that it equals \$${parsed}_{10}\$.",
-        mathLinesLaTeX: verificationLinesLaTeX,
       ),
     ];
 
-    return Base10ToOtherResult(
-      mode: 0,
+    final String hTex =
+        '\\textbf{Base 10 to ${baseFriendlyName(targetBase)}: } ${cleanDec}_{10} = \\mathbf{$resultTex}';
+    return Base10ConversionResult(
+      convMode: 0,
+      ruleRecallTitle: 'WAEC Vertical Ladder Rule: Divide Until Quotient = 0, Then Read Remainders UPWARDS (↑)!',
+      ruleRecallBody:
+      'Never stop before reaching the terminal **0** row, and ALWAYS read the **R (Remainder)** column from **bottom to top (↑)** — reading top-to-bottom reverses the entire answer!',
+      digitKeyNote: keyNote,
+      ladderRows: ladder.rows,
       finalAnswersLaTeX: {
-        "Original (Base 10)": "${parsed}_{10}",
-        "Target Base": "\\text{$bName}",
-        "Final Answer": "\\mathbf{${convertedStr}_{$targetBase}}",
+        'Base 10 Input': '${cleanDec}_{10}',
+        'Target Base': baseFriendlyName(targetBase),
+        'Converted Result': '\\mathbf{$resultTex}',
+        'Reverse Check': '${checkSum}_{10} \\; \\checkmark',
       },
-      workingsLaTeX: workings,
+      workingsLaTeX: _buildProtocol(hTex, steps, [
+        '\\therefore \\; ${cleanDec}_{10} = \\mathbf{$resultTex}',
+      ]),
       steps: steps,
-      canvasData: Base10ToOtherCanvasData(
-        headerLaTeX:
-        "\\text{Repeated Division Ladder: Convert } ${parsed}_{10} \\text{ to $bName}",
+      canvasData: Base10CanvasData(
+        totalSteps: steps.length,
+        visualKind: Base10VisualKind.wholeLadder,
+        inputDisplay: cleanDec,
+        targetBase: targetBase,
+        useBase12TE: useBase12TE,
+        ladderRows: ladder.rows,
+        wholeResultDigits: resDigits,
+        exactResultLaTeX: resultTex,
+        ladderHighlightSteps: const [1, 2],
+        upwardArrowHighlightSteps: const [3],
+        headerLaTeX: hTex,
         subHeaderLaTeX:
-        "\\text{Divide repeatedly by } $targetBase \\text{ and read remainders from bottom to top } (\\uparrow)",
-        card1Title: "Base 10 Input",
-        card1LaTeX: "${parsed}_{10}",
-        card2Title: "Divisions Performed",
-        card2LaTeX: "${rows.length} \\text{ steps}",
-        card3Title: "Base $targetBase Result",
-        card3LaTeX: "\\mathbf{${convertedStr}_{$targetBase}}",
-        mainBoxLaTeX: ladderTableLaTeX,
+        '\\text{Repeated Division by } $targetBase \\; | \\; \\text{Read Remainders } \\uparrow \\; \\text{Bottom-to-Top}',
+        card1Title: 'Base 10 Input',
+        card1LaTeX: '${cleanDec}_{10}',
+        card2Title: 'Division Rungs',
+        card2LaTeX: '\\mathbf{${ladder.rows.length}}',
+        card3Title: 'Base $targetBase Result',
+        card3LaTeX: '\\mathbf{$resultTex}',
         bottomSummaryLaTeX:
-        "\\therefore \\; ${parsed}_{10} = \\mathbf{${convertedStr}_{$targetBase}} \\quad (\\text{Verified } \\checkmark)",
+        '${cleanDec}_{10} = \\mathbf{$resultTex} \\quad (\\text{Verified Back to } ${checkSum}_{10} \\; \\checkmark)',
       ),
     );
   }
 
   // ===========================================================================
-  // MODE 1: BASE 10 DECIMAL / FRACTIONAL CONVERSION TO OTHER BASES
+  // MODE 1: DECIMALS & COMMON FRACTIONS (EXACT CYCLE DETECTION + NEGATIVE-POWER CHECK)
   // ===========================================================================
-  static Base10ToOtherResult _solveDecimalConversion(
-      String rawNumber,
-      int targetBase,
-      int precision,
-      ) {
-    final double? val = double.tryParse(rawNumber);
-    if (val == null || val < 0) {
-      throw FormatException(
-        "'$rawNumber' is not a valid non-negative Base 10 decimal number (e.g. 13.625 or 0.375).",
+  static Base10ConversionResult _solveDecimalOrFraction({
+    required String rawInput,
+    required int targetBase,
+    required bool useBase12TE,
+  }) {
+    final parsed = _parseExactRationalBase10(rawInput);
+
+    // If pure whole number with no fractional part, delegate cleanly to Mode 0!
+    if (parsed.fracNum == BigInt.zero) {
+      return _solveWholeNumber(
+        rawInput: parsed.wholePart.toString(),
+        targetBase: targetBase,
+        useBase12TE: useBase12TE,
       );
     }
 
-    final List<String> splitParts = rawNumber.split('.');
-    final int intPart =
-    splitParts[0].isEmpty ? 0 : (int.tryParse(splitParts[0]) ?? 0);
-    final String fracDigitsRaw =
-    splitParts.length > 1 ? splitParts[1].replaceAll(RegExp(r'0+$'), '') : '';
+    // 1. Convert whole part using authentic vertical division ladder (↑)
+    final wholeLadder = _runDivisionLadder(
+      parsed.wholePart,
+      targetBase,
+      useBase12TE: useBase12TE,
+    );
+    final String wholeDigits = wholeLadder.resultDigits;
 
-    if (fracDigitsRaw.isEmpty) {
-      return _solveWholeNumberConversion(intPart.toString(), targetBase);
-    }
+    // 2. Convert exact fractional part (fracNum / fracDen) by repeated
+    //    multiplication with exact rational-state cycle detection!
+    final BigInt bBig = BigInt.from(targetBase);
+    BigInt curNum = parsed.fracNum;
+    BigInt curDen = parsed.fracDen;
 
-    final String bName = _baseName(targetBase);
-
-    // PART A: Integer Part via Repeated Division
-    final List<DivisionStepRow> intRows = [];
-    String intConvertedStr = '0';
-    final List<String> intWorkingsLaTeX = [];
-    final List<String> intBulletsPlain = [];
-
-    if (intPart == 0) {
-      intWorkingsLaTeX.add(
-        "\\text{Integer part is } 0 \\implies 0_{10} = \\mathbf{0_{$targetBase}}",
-      );
-      intBulletsPlain.add("• The whole-number part is 0, so it stays 0.");
-    } else {
-      int cur = intPart;
-      while (cur > 0) {
-        final int q = cur ~/ targetBase;
-        final int r = cur % targetBase;
-        intRows.add(DivisionStepRow(
-          dividend: cur,
-          divisor: targetBase,
-          quotient: q,
-          remainder: r,
-          digitChar: _digitFor(r),
-        ));
-        cur = q;
-      }
-      intConvertedStr = intRows.reversed.map((r) => r.digitChar).join();
-      for (int i = 0; i < intRows.length; i++) {
-        final DivisionStepRow r = intRows[i];
-        intWorkingsLaTeX.add(
-          "\\bullet \\; ${r.dividend} \\div $targetBase = ${r.quotient} \\text{ rem } \\mathbf{${r.remainder}}${r.remainder >= 10 ? ' (${r.digitChar})' : ''}",
-        );
-        intBulletsPlain.add(
-          "• ${r.dividend} ÷ $targetBase = ${r.quotient} remainder ${r.remainder}${r.remainder >= 10 ? ' (${r.digitChar})' : ''}",
-        );
-      }
-      intWorkingsLaTeX.add(
-        "\\text{Read remainders bottom-to-top } (\\uparrow): \\; ${intPart}_{10} = \\mathbf{${intConvertedStr}_{$targetBase}}",
-      );
-    }
-
-    // PART B: Fractional Part via Exact Rational Repeated Multiplication
-    // Represent 0.fracDigitsRaw as exact fraction fracNum / fracDen to avoid floating-point drift!
-    int fracNum = int.parse(fracDigitsRaw);
-    int fracDen = math.pow(10, fracDigitsRaw.length).toInt();
-    final int initialG = _gcd(fracNum, fracDen);
-    fracNum ~/= initialG;
-    fracDen ~/= initialG;
-
-    final List<FractionMultStepRow> multRows = [];
-    final List<String> multWorkingsLaTeX = [];
-    final List<String> multBulletsPlain = [];
     final Map<String, int> seenStates = {};
+    final List<FractionMultiplyRow> rawFracRows = [];
+    bool isRecurring = false;
+    int cycleStartIdx = -1;
+    const int maxSteps = 12;
 
-    bool terminated = false;
-    bool recurring = false;
-    int? recurringStartIndex;
-
-    int curNum = fracNum;
-    int curDen = fracDen;
-
-    for (int step = 0; step < precision; step++) {
-      if (curNum == 0) {
-        terminated = true;
-        break;
-      }
+    for (int i = 0; i < maxSteps && curNum != BigInt.zero; i++) {
       final String stateKey = '$curNum/$curDen';
       if (seenStates.containsKey(stateKey)) {
-        recurring = true;
-        recurringStartIndex = seenStates[stateKey];
+        isRecurring = true;
+        cycleStartIdx = seenStates[stateKey]!;
         break;
       }
-      seenStates[stateKey] = step;
+      seenStates[stateKey] = i;
 
-      final double startDec = curNum / curDen;
-      final String startStr = _cleanDecimal(startDec, maxDecimals: 6);
+      final String inDec = _rationalToDecPreview(curNum, curDen, maxDec: 5);
+      final String inRat = '$curNum/$curDen';
 
-      final int prodNum = curNum * targetBase;
-      final double prodDec = prodNum / curDen;
-      final String prodStr = _cleanDecimal(prodDec, maxDecimals: 6);
+      final BigInt prodNum = curNum * bBig;
+      final String prodDec = _rationalToDecPreview(prodNum, curDen, maxDec: 5);
+      final int carry = (prodNum ~/ curDen).toInt();
+      final String carrySym =
+      digitSymbol(carry, targetBase, useBase12TE: useBase12TE);
 
-      final int carry = prodNum ~/ curDen;
-      int remNum = prodNum % curDen;
-      int remDen = curDen;
-      if (remNum != 0) {
-        final int g = _gcd(remNum, remDen);
-        remNum ~/= g;
-        remDen ~/= g;
-      }
+      final BigInt remNum = prodNum % curDen;
+      final BigInt g = _bigGcd(remNum, curDen);
+      final BigInt nextNum = remNum ~/ g;
+      final BigInt nextDen = curDen ~/ g;
+      final String remDec = _rationalToDecPreview(nextNum, nextDen, maxDec: 5);
 
-      final double nextDec = remNum == 0 ? 0.0 : remNum / remDen;
-      final String nextStr =
-      remNum == 0 ? '0' : _cleanDecimal(nextDec, maxDecimals: 6);
-      final String digitChar = _digitFor(carry);
-
-      multRows.add(FractionMultStepRow(
-        startFractionStr: startStr,
-        targetBase: targetBase,
-        productStr: prodStr,
+      rawFracRows.add(FractionMultiplyRow(
+        stepIndex: i + 1,
+        inputFracText: inDec,
+        inputRationalText: inRat,
+        multiplierBase: targetBase,
+        productText: prodDec,
         integerCarry: carry,
-        digitChar: digitChar,
-        nextFractionStr: nextStr,
+        carrySymbol: carrySym,
+        remainingFracText: remDec,
       ));
 
-      final String letterNote = carry >= 10 ? " (\\mathbf{$digitChar})" : "";
-      multWorkingsLaTeX.add(
-        "\\bullet \\text{ Step ${step + 1}: } $startStr \\times $targetBase = $prodStr \\implies \\text{Integer part} = \\mathbf{$carry}$letterNote, \\quad \\text{New fraction} = $nextStr",
-      );
-      multBulletsPlain.add(
-        "• Step ${step + 1}: $startStr × $targetBase = $prodStr -> record integer $carry${carry >= 10 ? ' ($digitChar)' : ''}, remaining fraction = $nextStr.",
-      );
+      curNum = nextNum;
+      curDen = nextDen;
+    }
 
-      curNum = remNum;
-      curDen = remDen;
-      if (curNum == 0) {
-        terminated = true;
-        break;
+    // Check if the final state right after the loop closes a cycle immediately!
+    if (!isRecurring && curNum != BigInt.zero) {
+      final String nextKey = '$curNum/$curDen';
+      if (seenStates.containsKey(nextKey)) {
+        isRecurring = true;
+        cycleStartIdx = seenStates[nextKey]!;
       }
     }
 
-    final String fracConvertedDigits =
-    multRows.map((r) => r.digitChar).join();
-    final String suffixDots = terminated ? '' : '\\dots';
-    final String finalCombinedLaTeX =
-        "{$intConvertedStr.$fracConvertedDigits$suffixDots}_{$targetBase}";
+    // Tag recurring cycle rows cleanly
+    final List<FractionMultiplyRow> fracRows = [
+      for (int i = 0; i < rawFracRows.length; i++)
+        FractionMultiplyRow(
+          stepIndex: rawFracRows[i].stepIndex,
+          inputFracText: rawFracRows[i].inputFracText,
+          inputRationalText: rawFracRows[i].inputRationalText,
+          multiplierBase: rawFracRows[i].multiplierBase,
+          productText: rawFracRows[i].productText,
+          integerCarry: rawFracRows[i].integerCarry,
+          carrySymbol: rawFracRows[i].carrySymbol,
+          remainingFracText: rawFracRows[i].remainingFracText,
+          isCycleMember: isRecurring && i >= cycleStartIdx,
+        ),
+    ];
 
-    // Build Visual Multiplication Table in LaTeX
-    final StringBuffer tableSb = StringBuffer();
-    tableSb.write(
-      "\\begin{array}{|c|c|c|c|} \\hline "
-          "\\textbf{Step} & \\textbf{Fraction} \\times $targetBase & \\textbf{Whole Digit } (\\downarrow) & \\textbf{Remaining Fraction} \\\\ \\hline ",
-    );
-    for (int i = 0; i < multRows.length; i++) {
-      final FractionMultStepRow r = multRows[i];
-      tableSb.write(
-        "${i + 1} & ${r.startFractionStr} \\times $targetBase = ${r.productStr} & \\mathbf{${r.digitChar}} & ${r.nextFractionStr} \\\\ \\hline ",
-      );
+    final bool truncatedLongNonTerminating =
+        !isRecurring && curNum != BigInt.zero;
+
+    // Build exact LaTeX & truncated approximation strings
+    late String exactFracLaTeX;
+    late String approxFracDigits;
+    if (isRecurring) {
+      final String nonRep = fracRows
+          .sublist(0, cycleStartIdx)
+          .map((r) => r.carrySymbol)
+          .join();
+      final String rep = fracRows
+          .sublist(cycleStartIdx)
+          .map((r) => r.carrySymbol)
+          .join();
+      exactFracLaTeX = '$nonRep\\overline{$rep}';
+      // Build 6-place truncated preview by expanding the cycle
+      final StringBuffer buf = StringBuffer(nonRep);
+      int guard = 0;
+      while (buf.length < 6 && rep.isNotEmpty && guard < 10) {
+        buf.write(rep);
+        guard++;
+      }
+      approxFracDigits = '${buf.toString().substring(0, math.min(6, buf.length))}…';
+    } else if (truncatedLongNonTerminating) {
+      final String rawD = fracRows.map((r) => r.carrySymbol).join();
+      exactFracLaTeX = '$rawD\\dots';
+      approxFracDigits = '$rawD…';
+    } else {
+      final String rawD = fracRows.map((r) => r.carrySymbol).join();
+      exactFracLaTeX = rawD;
+      approxFracDigits = rawD;
     }
-    tableSb.write("\\end{array}");
-    final String multTableLaTeX = tableSb.toString();
 
-    final String statusNoteLaTeX = terminated
-        ? "\\text{Exact terminating base-$targetBase fraction (remainder reached 0).}"
-        : (recurring
-        ? "\\text{Recurring base-$targetBase fraction (cycle repeats from digit ${(recurringStartIndex ?? 0) + 1}; shown to ${multRows.length} places).}"
-        : "\\text{Non-terminating within $precision places (shown to $precision base-$targetBase places).}");
+    final String exactFullLaTeX = '$wholeDigits.$exactFracLaTeX\\,_{$targetBase}';
+    final String keyNote =
+    digitKeyDescription(targetBase, useBase12TE: useBase12TE);
 
-    final List<String> workings = [
-      "\\textbf{Problem: Convert } ${rawNumber}_{10} \\textbf{ to $bName}",
-      "\\text{Split into Whole Part and Fractional Part: } $rawNumber = $intPart + 0.$fracDigitsRaw",
-      "",
-      "\\textbf{Part A: Convert the Whole-Number Part ($intPart) by Repeated Division by $targetBase}",
-      ...intWorkingsLaTeX,
-      "",
-      "\\textbf{Part B: Convert the Fractional Part (0.$fracDigitsRaw) by Repeated Multiplication by $targetBase}",
-      ...multWorkingsLaTeX,
-      multTableLaTeX,
-      statusNoteLaTeX,
-      "\\text{Read recorded whole digits top-to-bottom } (\\downarrow): \\; {0.$fracDigitsRaw}_{10} = \\mathbf{{0.$fracConvertedDigits$suffixDots}_{$targetBase}}",
-      "",
-      "\\textbf{Part C: Combine Whole Part and Fractional Part}",
-      "${rawNumber}_{10} = ${intConvertedStr}_{$targetBase} + {0.$fracConvertedDigits$suffixDots}_{$targetBase} = \\mathbf{$finalCombinedLaTeX}",
+    // 3. Build automatic Negative-Power Reverse Verification Check for terminating fractions!
+    final List<String> negPowTerms = [];
+    final List<String> negPowFracs = [];
+    double negPowSum = 0.0;
+    if (!isRecurring && !truncatedLongNonTerminating) {
+      for (int i = 0; i < fracRows.length; i++) {
+        final int exp = i + 1;
+        final int d = fracRows[i].integerCarry;
+        final BigInt denom = _bigPow(targetBase, exp);
+        negPowTerms.add('($d \\times $targetBase^{-$exp})');
+        negPowFracs.add('\\frac{$d}{$denom}');
+        negPowSum += d / denom.toDouble();
+      }
+    }
+
+    final String fracInputPreview =
+    _rationalToDecPreview(parsed.fracNum, parsed.fracDen, maxDec: 5);
+
+    final List<Base10ConversionStep> steps = [
+      Base10ConversionStep(
+        stepNumber: 1,
+        ruleUsed: 'Split Into Whole Part (Divide ↑) & Fractional Part (Multiply ↓)',
+        title: 'Step 1: Separate \$${parsed.exactInputLaTeX}_{10}\$ Into Whole Part (**\$${parsed.wholePart}\$**) & Fractional Part (**\$\\frac{${parsed.fracNum}}{${parsed.fracDen}} = $fracInputPreview\$**)!',
+        description:
+        '• **Exam Guardrail:** Whole parts and fractional parts use **opposite operations and opposite reading directions**:\n'
+            '  – **Whole Part (\$${parsed.wholePart}\$):** Repeated **division** by **$targetBase**, reading remainders **UPWARDS (↑)**.\n'
+            '  – **Fractional Part (\$\\frac{${parsed.fracNum}}{${parsed.fracDen}}\$):** Repeated **multiplication** by **$targetBase**, reading integer carries **DOWNWARDS (↓)**!'
+            '${keyNote.isNotEmpty ? '\n• **$keyNote**.' : ''}',
+        mathLinesLaTeX: [
+          '${parsed.exactInputLaTeX}_{10} = \\mathbf{${parsed.wholePart}} + \\mathbf{\\frac{${parsed.fracNum}}{${parsed.fracDen}}}',
+        ],
+        isRuleRecall: true,
+      ),
+      Base10ConversionStep(
+        stepNumber: 2,
+        ruleUsed: 'Part A — Convert Whole Part (${parsed.wholePart}) via Vertical Ladder ↑',
+        title: parsed.wholePart == BigInt.zero
+            ? 'Step 2 (Whole Part): Whole Part Is **\$0\$**, So the Base-$targetBase Whole Part Is Simply **\$0_{$targetBase}\$**!'
+            : 'Step 2 (Whole Part): Repeatedly Divide **\$${parsed.wholePart}\$** by **$targetBase** & Read Remainders ↑ → **\$${wholeDigits}_{$targetBase}\$**!',
+        description: parsed.wholePart == BigInt.zero
+            ? '• Because **\$${parsed.exactInputLaTeX} < 1\$**, the whole-number part before the radix point is **\$0\$**.'
+            : '• **Division Ladder:** ${wholeLadder.rows.map((r) => '${r.dividendText} ÷ $targetBase = ${r.quotientText} R **${r.remainderSymbol}**').join('  →  ')}.\n'
+            '• Reading remainders **bottom-to-top (↑)** gives **\$\\mathbf{${wholeDigits}_{$targetBase}}\$**.',
+        mathLinesLaTeX: [
+          '${parsed.wholePart}_{10} = \\mathbf{${wholeDigits}_{$targetBase}}',
+        ],
+      ),
+      Base10ConversionStep(
+        stepNumber: 3,
+        ruleUsed: 'Part B — Repeatedly Multiply Fraction by $targetBase & Read Carries DOWNWARDS (↓)',
+        title: isRecurring
+            ? 'Step 3 (Fraction Part): Multiply Repeatedly by **$targetBase** → Exact Recurring Cycle Detected: **\$0.$exactFracLaTeX\\,_{$targetBase}\$**!'
+            : 'Step 3 (Fraction Part): Multiply Repeatedly by **$targetBase** Until Remainder = 0 → **\$0.$exactFracLaTeX\\,_{$targetBase}\$**!',
+        description:
+        '• Multiply only the **fractional remainder** by **$targetBase** at each step and peel off the integer carry **top-to-bottom (↓)**:\n'
+            '${fracRows.map((r) => '  – **Step ${r.stepIndex}:** **\$${r.inputFracText} \\times $targetBase = ${r.productText}\$** → Carry **\$\\mathbf{${r.carrySymbol}}\$**, Remainder **\$${r.remainingFracText}\$**${r.isCycleMember ? " *(in cycle)*" : ""}').join('\n')}'
+            '${isRecurring ? '\n• **Exact Cycle Detected:** Because remainder **\$${fracRows[cycleStartIdx].inputRationalText} (${fracRows[cycleStartIdx].inputFracText})\$** repeats, the digits **\$${fracRows.sublist(cycleStartIdx).map((r) => r.carrySymbol).join()}\$** repeat forever — marked with an **overline**: **\$0.$exactFracLaTeX\\,_{$targetBase}\$**!' : ''}',
+        mathLinesLaTeX: [
+          '\\frac{${parsed.fracNum}}{${parsed.fracDen}}_{10} = \\mathbf{0.$exactFracLaTeX\\,_{$targetBase}}',
+        ],
+      ),
+      Base10ConversionStep(
+        stepNumber: 4,
+        ruleUsed: isRecurring
+            ? 'Combine Whole & Recurring Fractional Parts'
+            : 'Combine & Verify via Negative-Power Expansion Check (b⁻¹, b⁻², …)!',
+        title: isRecurring
+            ? 'Step 4: Combine Both Parts → Exact **\$$exactFullLaTeX\$** (6-Place Approx: **\$${wholeDigits}.$approxFracDigits\\,_{$targetBase}\$**)!'
+            : 'Step 4: Combine → **\$$exactFullLaTeX\$** & Verify Fractional Part via Negative Powers (\$${parsed.wholePart} + ${negPowSum.toStringAsFixed(math.min(6, fracRows.length)).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')} = ${parsed.displayInput}_{10}\$ ✓)!',
+        description: isRecurring
+            ? '• Joining whole part **\$$wholeDigits\$** and recurring fractional part **\$0.$exactFracLaTeX\$** gives:\n'
+            '• **Exact Base-$targetBase Form:** **\$\\mathbf{$exactFullLaTeX}\$** (truncated to 6 places: **\$${wholeDigits}.$approxFracDigits\\,_{$targetBase}\$**) ✓!'
+            : (truncatedLongNonTerminating
+            ? '• Combining both parts gives **\$\\mathbf{$exactFullLaTeX}\$** (exact to $maxSteps base-$targetBase fractional places) ✓!'
+            : '• **Negative-Power Reverse Verification:**\n'
+            '  – **\$${negPowTerms.join(" + ")} = ${negPowFracs.join(" + ")} = $fracInputPreview\$**.\n'
+            '  – Adding whole part **\$${parsed.wholePart}\$** recovers **\$${parsed.displayInput}_{10}\$** 100% identically ✓!'),
+        mathLinesLaTeX: [
+          '\\therefore \\; ${parsed.exactInputLaTeX}_{10} = \\mathbf{$exactFullLaTeX}',
+          if (negPowTerms.isNotEmpty)
+            '\\text{Check: } ${negPowTerms.join(" + ")} = ${negPowFracs.join(" + ")} = \\mathbf{$fracInputPreview} \\; \\checkmark',
+        ],
+      ),
     ];
 
-    final List<Base10ToOtherStep> steps = [
-      Base10ToOtherStep(
-        title: "Step 1: Separate the Whole-Number Part and Fractional Part",
-        description:
-        "• Split $rawNumber into its whole-number part ($intPart) and its fractional part (0.$fracDigitsRaw).\n"
-            "• The whole part is converted by repeated DIVISION by $targetBase (reading bottom-to-top ↑), while the fractional part is converted by repeated MULTIPLICATION by $targetBase (reading top-to-bottom ↓).",
-        mathLinesLaTeX: [
-          "${rawNumber}_{10} = $intPart + 0.$fracDigitsRaw",
-        ],
-      ),
-      Base10ToOtherStep(
-        title: "Step 2: Convert the Whole-Number Part ($intPart) to Base $targetBase",
-        description: intBulletsPlain.join('\n'),
-        mathLinesLaTeX: intWorkingsLaTeX,
-      ),
-      Base10ToOtherStep(
-        title:
-        "Step 3: Convert the Fractional Part (0.$fracDigitsRaw) by Repeated Multiplication",
-        description:
-        "• Multiply the fractional part by $targetBase at each step, peel off the whole-number digit before the decimal point, and continue multiplying the remaining fraction:\n"
-            "${multBulletsPlain.join('\n')}",
-        mathLinesLaTeX: [
-          ...multWorkingsLaTeX,
-          multTableLaTeX,
-          statusNoteLaTeX,
-        ],
-      ),
-      Base10ToOtherStep(
-        title: "Step 4: Combine Both Parts Around the Base Point",
-        description:
-        "• Read the fractional digits from TOP to BOTTOM (↓): .$fracConvertedDigits.\n"
-            "• Join the whole part (\$${intConvertedStr}_{$targetBase}\$) and fractional part (\${0.$fracConvertedDigits$suffixDots}_{$targetBase}\$) to obtain \$$finalCombinedLaTeX\$.",
-        mathLinesLaTeX: [
-          "\\therefore \\; ${rawNumber}_{10} = \\mathbf{$finalCombinedLaTeX}",
-        ],
-      ),
-    ];
-
-    return Base10ToOtherResult(
-      mode: 1,
+    final String hTex =
+        '\\textbf{Decimal / Fraction to Base $targetBase: } ${parsed.exactInputLaTeX}_{10} = \\mathbf{$exactFullLaTeX}';
+    return Base10ConversionResult(
+      convMode: 1,
+      ruleRecallTitle: 'Opposite Directions: Whole Part Reads UPWARDS (↑), Fraction Reads DOWNWARDS (↓)!',
+      ruleRecallBody:
+      'Convert the **whole part** by repeated **division** (reading remainders **↑**), and the **fractional part** by repeated **multiplication** (peeling integer carries **↓**). If a fractional remainder repeats, mark the exact **recurring cycle** with an overline!',
+      digitKeyNote: keyNote,
+      ladderRows: wholeLadder.rows,
+      fractionRows: fracRows,
+      isRecurringFraction: isRecurring,
       finalAnswersLaTeX: {
-        "Whole Part": "${intPart}_{10} = ${intConvertedStr}_{$targetBase}",
-        "Fractional Part":
-        "{0.$fracDigitsRaw}_{10} = {0.$fracConvertedDigits$suffixDots}_{$targetBase}",
-        "Final Answer": "\\mathbf{$finalCombinedLaTeX}",
+        'Base 10 Input': '${parsed.exactInputLaTeX}_{10}',
+        'Exact Base $targetBase': '\\mathbf{$exactFullLaTeX}',
+        if (isRecurring)
+          '6-Place Approximation': '${wholeDigits}.$approxFracDigits\\,_{$targetBase}',
+        'Fraction Type': isRecurring
+            ? '\\text{Recurring Cycle}'
+            : (truncatedLongNonTerminating
+            ? '\\text{Long Non-Terminating}'
+            : '\\text{Terminating } \\checkmark'),
       },
-      workingsLaTeX: workings,
+      workingsLaTeX: _buildProtocol(hTex, steps, [
+        '\\therefore \\; ${parsed.exactInputLaTeX}_{10} = \\mathbf{$exactFullLaTeX}',
+      ]),
       steps: steps,
-      canvasData: Base10ToOtherCanvasData(
-        headerLaTeX:
-        "\\text{Decimal Conversion to $bName: } ${rawNumber}_{10} = $intPart + 0.$fracDigitsRaw",
+      canvasData: Base10CanvasData(
+        totalSteps: steps.length,
+        visualKind: Base10VisualKind.decimalSplitBoard,
+        inputDisplay: parsed.displayInput,
+        targetBase: targetBase,
+        useBase12TE: useBase12TE,
+        ladderRows: wholeLadder.rows,
+        fractionRows: fracRows,
+        isRecurringFraction: isRecurring,
+        recurringStartIndex: cycleStartIdx,
+        wholeResultDigits: wholeDigits,
+        exactResultLaTeX: exactFullLaTeX,
+        ladderHighlightSteps: const [2],
+        upwardArrowHighlightSteps: const [2],
+        fractionHighlightSteps: const [3],
+        downwardArrowHighlightSteps: const [3, 4],
+        headerLaTeX: hTex,
         subHeaderLaTeX:
-        "\\text{Whole part: Divide } (\\uparrow) \\quad | \\quad \\text{Fractional part: Multiply by } $targetBase \\; (\\downarrow)",
-        card1Title: "Whole Part",
-        card1LaTeX: "${intConvertedStr}_{$targetBase}",
-        card2Title: "Fractional Part",
-        card2LaTeX: "{0.$fracConvertedDigits$suffixDots}_{$targetBase}",
-        card3Title: "Combined Result",
-        card3LaTeX: "\\mathbf{$finalCombinedLaTeX}",
-        mainBoxLaTeX: multTableLaTeX,
+        '\\text{Left: Whole Ladder } (\\uparrow) \\quad | \\quad \\text{Right: Fraction Multiplication } (\\downarrow)',
+        card1Title: 'Whole Part ↑',
+        card1LaTeX: '${wholeDigits}_{$targetBase}',
+        card2Title: 'Fraction Part ↓',
+        card2LaTeX: '0.$exactFracLaTeX\\,_{$targetBase}',
+        card3Title: 'Combined Result',
+        card3LaTeX: '\\mathbf{$exactFullLaTeX}',
         bottomSummaryLaTeX:
-        "\\therefore \\; ${rawNumber}_{10} = \\mathbf{$finalCombinedLaTeX}",
+        '${parsed.exactInputLaTeX}_{10} = \\mathbf{$exactFullLaTeX}',
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // MODE 2: MULTI-BASE SIDE-BY-SIDE COMPARATOR (Bases 2, 5, 8, 12 & 16)
+  // ===========================================================================
+  static Base10ConversionResult _solveMultiBaseComparator({
+    required String rawInput,
+    required int spotlightBase,
+    required bool useBase12TE,
+  }) {
+    final parsed = _parseWholeBase10(rawInput);
+    final BigInt val = parsed.value;
+    final String cleanDec = parsed.cleanDisplay;
+
+    const List<int> compareBases = [2, 5, 8, 12, 16];
+    final List<MultiBaseComparisonRow> compRows = [];
+    for (final b in compareBases) {
+      final run = _runDivisionLadder(val, b, useBase12TE: useBase12TE);
+      compRows.add(MultiBaseComparisonRow(
+        base: b,
+        baseName: baseFriendlyName(b),
+        resultDigits: run.resultDigits,
+        resultLaTeX: '${run.resultDigits}_{$b}',
+        digitCount: run.resultDigits.length,
+        digitKeyNote: b <= 10
+            ? 'Digits 0–${b - 1}'
+            : (b == 12
+            ? (useBase12TE ? '0–9, T(10), E(11)' : '0–9, A(10), B(11)')
+            : '0–9, A(10)–F(15)'),
+      ));
+    }
+
+    final int activeBase =
+    compareBases.contains(spotlightBase) ? spotlightBase : 2;
+    final spotlightLadder =
+    _runDivisionLadder(val, activeBase, useBase12TE: useBase12TE);
+
+    final List<Base10ConversionStep> steps = [
+      Base10ConversionStep(
+        stepNumber: 1,
+        ruleUsed: 'Same Quantity, Smaller Base = Longer Numeral!',
+        title: 'Step 1: Compare \$${cleanDec}_{10}\$ Simultaneously Across Bases 2, 5, 8, 12 & 16!',
+        description:
+        '• Notice the fundamental law of number bases: **the smaller the base, the more digits are needed** to represent the exact same value **\$${cleanDec}_{10}\$**!\n'
+            '${compRows.map((r) => '  – **${r.baseName}:** **\$\\mathbf{${r.resultLaTeX}}\$** (*${r.digitCount} digits*).').join('\n')}',
+        mathLinesLaTeX: [
+          for (final r in compRows)
+            '${cleanDec}_{10} = \\mathbf{${r.resultLaTeX}}',
+        ],
+        isRuleRecall: true,
+      ),
+      Base10ConversionStep(
+        stepNumber: 2,
+        ruleUsed: 'Inspect Spotlight Ladder (Base $activeBase) & Tap Any Table Row!',
+        title: 'Step 2: Spotlight Division Ladder for **${baseFriendlyName(activeBase)}** → **\$${spotlightLadder.resultDigits}_{$activeBase}\$**!',
+        description:
+        '• Tap any base row in the Multi-Base Comparison Table above to switch the live vertical division ladder directly to that base!',
+        mathLinesLaTeX: [
+          '\\text{Spotlight: } ${cleanDec}_{10} = \\mathbf{${spotlightLadder.resultDigits}_{$activeBase}}',
+        ],
+      ),
+    ];
+
+    final String hTex =
+        '\\textbf{Multi-Base Comparator: } ${cleanDec}_{10} \\text{ Across Bases 2, 5, 8, 12 \\& 16}';
+    return Base10ConversionResult(
+      convMode: 2,
+      ruleRecallTitle: 'Number Base Insight: Same Value, Fewer Digits in Higher Bases!',
+      ruleRecallBody:
+      'Binary (Base 2) needs the **most digits** (only 0 & 1), whereas Hexadecimal (Base 16) compresses the exact same number into the **fewest digits** (4 binary bits = 1 hex digit)!',
+      digitKeyNote: digitKeyDescription(activeBase, useBase12TE: useBase12TE),
+      ladderRows: spotlightLadder.rows,
+      multiBaseRows: compRows,
+      finalAnswersLaTeX: {
+        for (final r in compRows) r.baseName: '\\mathbf{${r.resultLaTeX}}',
+      },
+      workingsLaTeX: _buildProtocol(hTex, steps, [
+        compRows.map((r) => r.resultLaTeX).join(' = '),
+      ]),
+      steps: steps,
+      canvasData: Base10CanvasData(
+        totalSteps: steps.length,
+        visualKind: Base10VisualKind.multiBaseSpotlight,
+        inputDisplay: cleanDec,
+        targetBase: activeBase,
+        useBase12TE: useBase12TE,
+        ladderRows: spotlightLadder.rows,
+        wholeResultDigits: spotlightLadder.resultDigits,
+        exactResultLaTeX: '${spotlightLadder.resultDigits}_{$activeBase}',
+        ladderHighlightSteps: const [2],
+        upwardArrowHighlightSteps: const [2],
+        headerLaTeX: hTex,
+        subHeaderLaTeX:
+        '\\text{Spotlight Ladder: } ${cleanDec}_{10} = \\mathbf{${spotlightLadder.resultDigits}_{$activeBase}}',
+        card1Title: 'Binary (Base 2)',
+        card1LaTeX: '\\mathbf{${compRows[0].resultLaTeX}}',
+        card2Title: 'Octal (Base 8)',
+        card2LaTeX: '\\mathbf{${compRows[2].resultLaTeX}}',
+        card3Title: 'Hex (Base 16)',
+        card3LaTeX: '\\mathbf{${compRows[4].resultLaTeX}}',
+        bottomSummaryLaTeX:
+        '${cleanDec}_{10} = ${compRows[0].resultLaTeX} = ${compRows[1].resultLaTeX} = ${compRows[2].resultLaTeX} = ${compRows[4].resultLaTeX}',
       ),
     );
   }
